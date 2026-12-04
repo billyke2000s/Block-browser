@@ -35,10 +35,17 @@ object VideoDownloadFlow {
     }
 
     /** Starts the flow for the selected tab, or the given custom tab. Call on the main thread. */
-    fun start(activity: Activity, customTabId: String? = null) {
+    fun start(activity: Activity, customTabId: String? = null, fullscreenOnly: Boolean = false) {
         val components = activity.components
         val tab = components.core.store.state.findCustomTabOrSelectedTab(customTabId)
-        val found = tab?.let { MediaFinder.foundFor(it.id, it.content.url) }
+        val found = tab?.let {
+            if (fullscreenOnly) MediaFinder.fullscreenFor(it.id, it.content.url)
+            else MediaFinder.foundFor(it.id, it.content.url)
+        }
+        if (fullscreenOnly && found == null) {
+            message(activity, R.string.bb_video_cant_title, activity.getString(R.string.bb_video_fullscreen_unavailable))
+            return
+        }
         if (tab == null || found == null || found.items.isEmpty()) {
             message(activity, R.string.bb_video_none_title, activity.getString(R.string.bb_video_none_message))
             return
@@ -62,6 +69,8 @@ object VideoDownloadFlow {
             activity.runOnUiThread {
                 if (activity.isFinishing || activity.isDestroyed || !checking.isShowing) return@runOnUiThread
                 checking.dismiss()
+                val current = components.core.store.state.findCustomTabOrSelectedTab(customTabId)
+                if (current?.id != tab.id || current.content.url != tab.content.url) return@runOnUiThread
                 choose(activity, tab, found, candidates, problems)
             }
         }, "video-check").start()

@@ -142,7 +142,7 @@ object AdBlocker {
     }
 
     private fun record(json: JSONObject) {
-        var added = json.optLong("private", 0)
+        var added = 0L
         json.optJSONObject("hosts")?.let { hosts ->
             for (key in hosts.keys()) {
                 val n = hosts.optLong(key, 0)

@@ -44,6 +44,16 @@
                 android:visibility="gone"
                 android:importantForAccessibility="no" />
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/fullscreenVideoDownload"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top|end"
+                android:layout_margin="16dp"
+                android:elevation="8dp"
+                android:text="@string/bb_menu_download_video"
+                android:visibility="gone" />
+
             <ViewStub
                 android:id="@+id/findInPageViewStub"
                 android:layout_width="match_parent"

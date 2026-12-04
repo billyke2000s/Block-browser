@@ -11,7 +11,7 @@
  * line; a listed domain also blocks all its subdomains). Matching requests are cancelled; a blocked page (the whole
  * tab navigating to a listed domain) shows blocked.html instead. Sites the user turned ad blocking off for are left
  * alone. Blocked requests are reported to the app in batches for the statistics on the home page; for private tabs
- * only the count is reported, not the domain.
+ * neither requests nor domains are reported.
  *
  * The app owns the list of sites with blocking turned off and sends it over the native port.
  */
@@ -24,7 +24,6 @@ let allowed = new Set();
 let port = null;
 let retryMs = 1000;
 const pendingHosts = new Map(); // host -> count, normal tabs
-let pendingPrivate = 0;
 let flushTimer = null;
 const topHost = new Map(); // tabId -> host of the page shown in it
 
@@ -84,11 +83,8 @@ function isAllowed(pageHost) {
 }
 
 function count(host, incognito) {
-  if (incognito) {
-    pendingPrivate++;
-  } else {
-    pendingHosts.set(host, (pendingHosts.get(host) || 0) + 1);
-  }
+  if (incognito) return;
+  pendingHosts.set(host, (pendingHosts.get(host) || 0) + 1);
   if (!flushTimer) {
     flushTimer = setTimeout(flush, FLUSH_MS);
   }
@@ -96,16 +92,15 @@ function count(host, incognito) {
 
 function flush() {
   flushTimer = null;
-  if (!pendingHosts.size && !pendingPrivate) {
+  if (!pendingHosts.size) {
     return;
   }
   const hosts = {};
   for (const [h, n] of pendingHosts) {
     hosts[h] = n;
   }
-  if (send({ type: "blocked", hosts, private: pendingPrivate })) {
+  if (send({ type: "blocked", hosts })) {
     pendingHosts.clear();
-    pendingPrivate = 0;
   } else {
     flushTimer = setTimeout(flush, FLUSH_MS);
   }

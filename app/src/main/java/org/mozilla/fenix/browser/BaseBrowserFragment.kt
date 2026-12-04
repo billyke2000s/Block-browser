@@ -47,6 +47,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar.LENGTH_LONG
 import java.lang.ref.WeakReference
 import kotlin.coroutines.cancellation.CancellationException
+import io.github.billyke2000s.blockbrowser.media.VideoDownloadFlow
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -2324,6 +2325,16 @@ abstract class BaseBrowserFragment :
     @VisibleForTesting
     internal fun fullScreenChanged(inFullScreen: Boolean) {
         val activity = activity ?: return
+        binding.fullscreenVideoDownload.isVisible = inFullScreen
+        binding.fullscreenVideoDownload.setOnClickListener(
+            if (inFullScreen) {
+                View.OnClickListener {
+                    VideoDownloadFlow.start(activity, customTabSessionId, fullscreenOnly = true)
+                }
+            } else {
+                null
+            }
+        )
         if (inFullScreen) {
             // Close find in page bar if opened
             findInPageIntegration.onBackPressed()

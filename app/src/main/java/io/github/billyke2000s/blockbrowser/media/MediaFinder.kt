@@ -5,8 +5,7 @@
 package io.github.billyke2000s.blockbrowser.media
 
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.map
-import mozilla.components.browser.state.state.SessionState
+import mozilla.components.browser.state.state.BrowserState
 import mozilla.components.browser.state.store.BrowserStore
 import mozilla.components.concept.engine.Engine
 import mozilla.components.concept.engine.EngineSession
@@ -14,7 +13,6 @@ import mozilla.components.concept.engine.webextension.MessageHandler
 import mozilla.components.concept.engine.webextension.WebExtension
 import mozilla.components.lib.state.ext.flowScoped
 import mozilla.components.support.base.log.logger.Logger
-import mozilla.components.support.ktx.kotlinx.coroutines.flow.filterChanged
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
 
@@ -43,7 +41,22 @@ object MediaFinder {
     enum class Kind { HLS, DASH, FILE }
 
     /** The videos found for one tab, with the page they were found on. */
-    data class Found(val pageUrl: String, val title: String, val items: List<Item>)
+    data class Found(
+        val pageUrl: String,
+        val title: String,
+        val items: List<Item>,
+        val fullscreenSource: String,
+    )
+
+    /** Only a network response matching the actual fullscreen player's source is eligible. */
+    fun fullscreenFor(tabId: String, currentUrl: String): Found? {
+        val found = byTab[tabId] ?: return null
+        if (stripFragment(found.pageUrl) != stripFragment(currentUrl) || found.fullscreenSource.isEmpty()) return null
+
+        val source = stripFragment(found.fullscreenSource)
+        val item = found.items.firstOrNull { stripFragment(it.url) == source } ?: return null
+        return found.copy(items = listOf(item))
+    }
 
     private val byTab = ConcurrentHashMap<String, Found>()
 
@@ -78,22 +91,25 @@ object MediaFinder {
     }
 
     private suspend fun registerHandlers(
-        flow: kotlinx.coroutines.flow.Flow<mozilla.components.browser.state.state.BrowserState>,
+        flow: kotlinx.coroutines.flow.Flow<BrowserState>,
         extension: WebExtension,
     ) {
-        flow
-            .map { state -> state.tabs + state.customTabs }
-            .filterChanged<SessionState, EngineSession?> { it.engineState.engineSession }
-            .collect { tab ->
-                val session = tab.engineState.engineSession ?: return@collect
+        flow.collect { state ->
+            val tabs = (state.tabs + state.customTabs).associateBy { it.id }
+            byTab.keys.retainAll(tabs.keys)
+            for (tab in tabs.values) {
+                val session = tab.engineState.engineSession ?: continue
                 if (!extension.hasContentMessageHandler(session, MESSAGE_ID)) {
-                    extension.registerContentMessageHandler(session, MESSAGE_ID, Handler(tab.id))
+                    byTab.remove(tab.id)
+                    extension.registerContentMessageHandler(session, MESSAGE_ID, Handler(tab.id, session))
                 }
             }
+        }
     }
 
-    private class Handler(private val tabId: String) : MessageHandler {
+    private class Handler(private val tabId: String, private val session: EngineSession) : MessageHandler {
         override fun onMessage(message: Any, source: EngineSession?): Any? {
+            if (source !== session) return null
             val json = message as? JSONObject ?: return null
             if (json.optString("type") != "media") return null
             val items = mutableListOf<Item>()
@@ -121,7 +137,12 @@ object MediaFinder {
                     )
                 }
             }
-            byTab[tabId] = Found(json.optString("page"), json.optString("title"), items)
+            byTab[tabId] = Found(
+                pageUrl = json.optString("page"),
+                title = json.optString("title"),
+                items = items,
+                fullscreenSource = json.optString("fullscreenSource"),
+            )
             return null
         }
     }

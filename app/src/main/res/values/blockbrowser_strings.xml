@@ -7,6 +7,7 @@
     <string name="bb_menu_download_video" translatable="false">Download video</string>
     <string name="bb_video_none_title" translatable="false">No video found yet</string>
     <string name="bb_video_none_message" translatable="false">Start playing the video on this page, then tap Download video again.\n\nCopy-protected (DRM) videos and live streams can\'t be downloaded.</string>
+    <string name="bb_video_fullscreen_unavailable" translatable="false">Block Browser couldn\'t identify a downloadable source for the fullscreen player. Leave fullscreen and use the Download video menu to choose from videos detected on the page.</string>
     <string name="bb_video_checking" translatable="false">Checking the videos on this page…</string>
     <string name="bb_video_choose" translatable="false">Choose a video</string>
     <string name="bb_video_choose_quality" translatable="false">Choose a quality</string>
@@ -32,4 +33,7 @@
     <string name="bb_menu_ad_blocking" translatable="false">Ad blocking</string>
     <string name="bb_menu_ad_blocking_on" translatable="false">On</string>
     <string name="bb_menu_ad_blocking_off" translatable="false">Off</string>
+    <string name="bb_bookmarks_export" translatable="false">Export bookmarks</string>
+    <string name="bb_bookmarks_export_done" translatable="false">Bookmarks exported</string>
+    <string name="bb_bookmarks_export_failed" translatable="false">Could not export bookmarks</string>
 </resources>

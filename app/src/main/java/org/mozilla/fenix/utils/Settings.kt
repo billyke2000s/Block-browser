@@ -3001,7 +3001,7 @@ class Settings(
     var importBookmarksFeatureFlagEnabled by
         booleanPreference(
             key = appContext.getPreferenceKey(R.string.pref_key_enable_import_bookmarks),
-            default = { FxNimbus.features.importBookmarks.value().enabled },
+            default = true,
         )
 
     /**

@@ -7,7 +7,10 @@
 
 package org.mozilla.fenix.bookmarks
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -63,6 +66,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -85,8 +89,10 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import mozilla.appservices.places.BookmarkRoot
 import mozilla.components.compose.base.annotation.FlexibleWindowLightDarkPreview
 import mozilla.components.compose.base.button.FloatingActionButton
@@ -121,6 +127,8 @@ import org.mozilla.fenix.compose.list.SelectableFaviconListItem
 import org.mozilla.fenix.compose.list.SelectableIconListItem
 import org.mozilla.fenix.tabstray.ui.tabpage.EmptyTabPage
 import org.mozilla.fenix.theme.FirefoxTheme
+import org.mozilla.fenix.ext.bookmarkStorage
+import java.io.IOException
 
 /**
  * The UI host for the Bookmarks list screen and related subscreens.
@@ -979,6 +987,29 @@ internal fun AlertDialogDeletionWarning(
 
 @Composable
 private fun RootBookmarksOverflowMenu(store: BookmarksStore) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/html")) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val message = try {
+                    withContext(Dispatchers.IO) {
+                        val root = context.bookmarkStorage.getTree(BookmarkRoot.Root.id, recursive = true).getOrNull()
+                            ?: throw IOException("Could not read bookmarks")
+                        val output = context.contentResolver.openOutputStream(uri, "wt")
+                            ?: throw IOException("Could not open export destination")
+                        output.bufferedWriter(Charsets.UTF_8).use { it.writeBookmarksHtml(root) }
+                    }
+                    R.string.bb_bookmarks_export_done
+                } catch (_: IOException) {
+                    R.string.bb_bookmarks_export_failed
+                } catch (_: SecurityException) {
+                    R.string.bb_bookmarks_export_failed
+                }
+                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
     val showMenu by remember {
         store.stateFlow.map { store.state.rootMenuShown }
     }
@@ -989,7 +1020,14 @@ private fun RootBookmarksOverflowMenu(store: BookmarksStore) {
             MenuItem.TextItem(
                 text = Text.Resource(R.string.bookmark_import_menu_button),
                 onClick = { store.dispatch(ImportAction.ImportFileClicked.FromMenu) },
-            )
+            ),
+            MenuItem.TextItem(
+                text = Text.Resource(R.string.bb_bookmarks_export),
+                onClick = {
+                    store.dispatch(RootOverflowMenuDismissed)
+                    export.launch("block-browser-bookmarks.html")
+                },
+            ),
         )
 
     DropdownMenu(
