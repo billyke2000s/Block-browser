@@ -29,6 +29,7 @@ import org.mozilla.fenix.ext.openToBrowser
 import org.mozilla.fenix.ext.requireComponents
 import org.mozilla.fenix.ext.showToolbar
 import org.mozilla.fenix.settings.SupportUtils
+import org.mozilla.fenix.settings.about.AboutItemType.BLOCK_BROWSER_RELEASES
 import org.mozilla.fenix.settings.about.AboutItemType.LICENSING_INFO
 import org.mozilla.fenix.settings.about.AboutItemType.PRIVACY_NOTICE
 import org.mozilla.fenix.settings.about.AboutItemType.RIGHTS
@@ -196,6 +197,10 @@ class AboutFragment(private val toastHandler: ToastHandler = DefaultToastHandler
 
         return listOf(
             AboutPageItem(
+                AboutItem.ExternalLink(BLOCK_BROWSER_RELEASES, BLOCK_BROWSER_RELEASES_URL),
+                getString(R.string.bb_about_releases),
+            ),
+            AboutPageItem(
                 AboutItem.ExternalLink(
                     WHATS_NEW,
                     SupportUtils.WHATS_NEW_URL,
@@ -260,6 +265,7 @@ class AboutFragment(private val toastHandler: ToastHandler = DefaultToastHandler
                         WhatsNew.userViewedWhatsNew(requireContext())
                         Events.whatsNewTapped.record(Events.WhatsNewTappedExtra(source = "ABOUT"))
                     }
+                    BLOCK_BROWSER_RELEASES,
                     SUPPORT,
                     PRIVACY_NOTICE,
                     LICENSING_INFO,
@@ -279,6 +285,7 @@ class AboutFragment(private val toastHandler: ToastHandler = DefaultToastHandler
     }
 
     companion object {
+        private const val BLOCK_BROWSER_RELEASES_URL = "https://github.com/billyke2000s/Block-browser/releases/latest"
         private const val ABOUT_LICENSE_URL = "about:license"
     }
 

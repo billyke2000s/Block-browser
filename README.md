@@ -2,7 +2,7 @@
 
 A full Android web browser with ad blocking built in. It is a fork of [Iceraven](https://github.com/fork-maintainers/iceraven-browser), which is itself a fork of Firefox for Android (Fenix). So it runs on Mozilla's Gecko engine and keeps Firefox's features: tabs and tab groups, add-ons, sync, password manager, reader view, private tabs, `about:config`, and so on.
 
-This replaces the earlier WebView-based [Blockbrowser](https://github.com/billyke2000s/Blockbrowser), which couldn't get close to a full browser on top of Android System WebView.
+This is the Gecko-based successor to [the original WebView-based Block Browser](https://github.com/billyke2000s/Blockbrowser).
 
 Block Browser is not made, endorsed or supported by Mozilla or the Iceraven maintainers.
 
@@ -17,7 +17,13 @@ Block Browser is not made, endorsed or supported by Mozilla or the Iceraven main
 | **Download video** in the menu (under Find in page): saves a video the page played. Plain files go to the normal download manager; HLS (`.m3u8`) and DASH (`.mpd`) streams are downloaded in the background with a progress notification and saved to Downloads as MP4 (or WebM for VP9 video), without re-encoding | `app/src/main/java/io/github/billyke2000s/blockbrowser/media/`, `app/src/main/assets/extensions/blockbrowser-media/` |
 | CI builds on every push, signs with the project key and publishes a release | `.github/workflows/build.yml`, `automation/blockbrowser/sign-apks.sh` |
 
+### Moving bookmarks from the WebView app
+
+The two browsers use separate Android packages and can be installed side by side. Export bookmarks as HTML from the original app's **Bookmarks → Import / Export** menu, then import the file through the Gecko app's **Bookmarks** menu. You can also export HTML from that menu to back up the Gecko app's bookmarks. History, open tabs, preferences and site data stay in the app where they were created.
+
 ### Video downloads
+
+Use **Download video** in fullscreen to save a confirmed source from the active player. If the source cannot be identified, exit fullscreen and use the page-wide **Download video** menu to choose from detected media. **Aspect ratio** in fullscreen offers Fit, Fill, Zoom, 16:9 and 4:3 where Gecko exposes the player to the built-in extension.
 
 A small built-in extension watches the responses each tab receives and notes video files, HLS playlists and DASH manifests (`assets/extensions/blockbrowser-media/`). **Download video** then checks each one, lets you pick a video and a quality, and downloads it through the browser's own network stack, so signed-in pages and private tabs keep working.
 
@@ -46,7 +52,7 @@ java -cp out:lib/junit-4.13.2.jar:lib/hamcrest-core-1.3.jar org.junit.runner.JUn
 2. Download **block-browser-arm64-v8a.apk** (almost every phone from the last several years). Older 32-bit phones need `armeabi-v7a`.
 3. Open it and allow installs from your browser or file manager if Android asks.
 
-Android 8.0 or newer is required.
+Android 8.0 or newer is required. **Settings → About Block Browser → Block Browser releases** opens the current release and APKs.
 
 ## Signing
 

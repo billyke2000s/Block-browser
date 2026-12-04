@@ -10,6 +10,7 @@ import mozilla.components.browser.state.store.BrowserStore
 import mozilla.components.concept.engine.Engine
 import mozilla.components.concept.engine.EngineSession
 import mozilla.components.concept.engine.webextension.MessageHandler
+import mozilla.components.concept.engine.webextension.Port
 import mozilla.components.concept.engine.webextension.WebExtension
 import mozilla.components.lib.state.ext.flowScoped
 import mozilla.components.support.base.log.logger.Logger
@@ -59,6 +60,18 @@ object MediaFinder {
     }
 
     private val byTab = ConcurrentHashMap<String, Found>()
+    private val fullscreenPorts = ConcurrentHashMap<String, Port>()
+
+    /** Applies an aspect mode in the content frame currently presenting the fullscreen player. */
+    fun setFullscreenAspect(tabId: String, mode: String): Boolean {
+        val port = fullscreenPorts[tabId] ?: return false
+        return try {
+            port.postMessage(JSONObject().put("type", "aspect").put("mode", mode))
+            true
+        } catch (_: IllegalStateException) {
+            false
+        }
+    }
 
     /** The videos the given tab's current page loaded, or null when nothing has been reported for it. */
     fun foundFor(tabId: String, currentUrl: String?): Found? {
@@ -97,10 +110,12 @@ object MediaFinder {
         flow.collect { state ->
             val tabs = (state.tabs + state.customTabs).associateBy { it.id }
             byTab.keys.retainAll(tabs.keys)
+            fullscreenPorts.keys.retainAll(tabs.keys)
             for (tab in tabs.values) {
                 val session = tab.engineState.engineSession ?: continue
                 if (!extension.hasContentMessageHandler(session, MESSAGE_ID)) {
                     byTab.remove(tab.id)
+                    fullscreenPorts.remove(tab.id)
                     extension.registerContentMessageHandler(session, MESSAGE_ID, Handler(tab.id, session))
                 }
             }
@@ -108,6 +123,14 @@ object MediaFinder {
     }
 
     private class Handler(private val tabId: String, private val session: EngineSession) : MessageHandler {
+        override fun onPortConnected(port: Port) {
+            fullscreenPorts[tabId] = port
+        }
+
+        override fun onPortDisconnected(port: Port) {
+            fullscreenPorts.remove(tabId, port)
+        }
+
         override fun onMessage(message: Any, source: EngineSession?): Any? {
             if (source !== session) return null
             val json = message as? JSONObject ?: return null

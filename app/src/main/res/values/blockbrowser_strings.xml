@@ -36,4 +36,14 @@
     <string name="bb_bookmarks_export" translatable="false">Export bookmarks</string>
     <string name="bb_bookmarks_export_done" translatable="false">Bookmarks exported</string>
     <string name="bb_bookmarks_export_failed" translatable="false">Could not export bookmarks</string>
+    <string name="bb_video_aspect" translatable="false">Aspect ratio</string>
+    <string name="bb_video_aspect_unavailable" translatable="false">Aspect controls are unavailable for this player.</string>
+    <string-array name="bb_video_aspect_modes" translatable="false">
+        <item>Fit</item>
+        <item>Fill</item>
+        <item>Zoom</item>
+        <item>16:9</item>
+        <item>4:3</item>
+    </string-array>
+    <string name="bb_about_releases" translatable="false">Block Browser releases</string>
 </resources>
