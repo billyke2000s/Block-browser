@@ -7,12 +7,15 @@ package io.github.billyke2000s.blockbrowser.blocking
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import mozilla.components.browser.state.store.BrowserStore
 import mozilla.components.concept.engine.Engine
 import mozilla.components.concept.engine.webextension.MessageHandler
 import mozilla.components.concept.engine.webextension.Port
+import mozilla.components.lib.state.ext.flowScoped
 import mozilla.components.support.base.log.logger.Logger
 import org.json.JSONArray
 import org.json.JSONObject
@@ -54,6 +57,8 @@ object AdBlocker {
     private var port: Port? = null
     private var session = 0L
     private val allowed = mutableSetOf<String>()
+    private val privateOverrides = mutableMapOf<String, Boolean>()
+    private var hasPrivateTabs = false
     private val days = mutableMapOf<LocalDate, Long>()
     private val domains = mutableMapOf<String, Long>()
     private var total = 0L
@@ -62,9 +67,18 @@ object AdBlocker {
     val stats: StateFlow<Stats> = _stats.asStateFlow()
 
     /** Installs the blocker. Call once at startup, on the main thread. */
-    fun install(context: Context, engine: Engine) {
+    fun install(context: Context, engine: Engine, store: BrowserStore) {
         prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         load()
+        store.flowScoped(dispatcher = Dispatchers.Main) { flow ->
+            flow.collect { state ->
+                hasPrivateTabs = state.tabs.any { it.content.private } || state.customTabs.any { it.content.private }
+                if (!hasPrivateTabs && privateOverrides.isNotEmpty()) {
+                    privateOverrides.clear()
+                    sendAllowed()
+                }
+            }
+        }
         engine.installBuiltInWebExtension(
             id = EXTENSION_ID,
             url = EXTENSION_URL,
@@ -83,9 +97,16 @@ object AdBlocker {
     }
 
     /** Whether ads are blocked on [host] (false when the user turned blocking off for it or a parent domain). */
-    fun isBlockingOn(host: String?): Boolean {
+    fun isBlockingOn(host: String?, private: Boolean = false): Boolean {
         if (host.isNullOrEmpty()) return true
         var h = host.lowercase()
+        if (private) {
+            while (h.isNotEmpty()) {
+                privateOverrides[h]?.let { return it }
+                h = h.substringAfter('.', "")
+            }
+            h = host.lowercase()
+        }
         while (h.isNotEmpty()) {
             if (h in allowed) return false
             h = h.substringAfter('.', "")
@@ -94,8 +115,15 @@ object AdBlocker {
     }
 
     /** Turns ad blocking on or off for [host]. Turning it on also clears any parent domain's exception. */
-    fun setBlockingOn(host: String, on: Boolean) {
+    fun setBlockingOn(host: String, on: Boolean, private: Boolean = false) {
         val h = host.lowercase()
+        if (private) {
+            if (hasPrivateTabs) {
+                privateOverrides[h] = on
+                sendAllowed()
+            }
+            return
+        }
         if (on) {
             var p = h
             while (p.isNotEmpty()) {
@@ -133,8 +161,7 @@ object AdBlocker {
                 "allow" -> {
                     val host = json.optString("host")
                     if (host.isNotEmpty()) {
-                        allowed.add(host.lowercase())
-                        saveAllowed()
+                        setBlockingOn(host, on = false, private = json.optBoolean("private"))
                     }
                 }
             }
@@ -186,7 +213,11 @@ object AdBlocker {
     private fun sendAllowed() {
         val p = port ?: return
         try {
-            p.postMessage(JSONObject().put("type", "allowed").put("hosts", JSONArray(allowed.toList())))
+            p.postMessage(
+                JSONObject().put("type", "allowed")
+                    .put("hosts", JSONArray(allowed.toList()))
+                    .put("privateOverrides", JSONObject(privateOverrides)),
+            )
         } catch (e: IllegalStateException) {
             logger.warn("Could not send the allowed sites to the ad blocker", e)
         }

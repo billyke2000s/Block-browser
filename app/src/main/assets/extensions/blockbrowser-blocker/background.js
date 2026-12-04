@@ -21,6 +21,7 @@ const FLUSH_MS = 2000;
 
 let domains = null;
 let allowed = new Set();
+let privateOverrides = new Map();
 let port = null;
 let retryMs = 1000;
 const pendingHosts = new Map(); // host -> count, normal tabs
@@ -70,8 +71,16 @@ function listed(host) {
 }
 
 /** Whether the user turned blocking off for this page's site (the host or any parent domain). */
-function isAllowed(pageHost) {
+function isAllowed(pageHost, incognito) {
   let h = pageHost;
+  if (incognito) {
+    while (h) {
+      if (privateOverrides.has(h)) return !privateOverrides.get(h);
+      const dot = h.indexOf(".");
+      h = dot < 0 ? "" : h.slice(dot + 1);
+    }
+    h = pageHost;
+  }
   while (h) {
     if (allowed.has(h)) {
       return true;
@@ -131,6 +140,7 @@ function connect() {
     retryMs = 1000;
     if (message && message.type === "allowed" && Array.isArray(message.hosts)) {
       allowed = new Set(message.hosts.map(h => String(h).toLowerCase()));
+      privateOverrides = new Map(Object.entries(message.privateOverrides || {}));
     }
   });
   port.onDisconnect.addListener(() => {
@@ -157,7 +167,7 @@ async function onBeforeRequest(details) {
       topHost.set(details.tabId, host);
     }
     const hit = listed(host);
-    if (!hit || isAllowed(host)) {
+    if (!hit || isAllowed(host, details.incognito)) {
       return {};
     }
     count(hit, details.incognito);
@@ -171,7 +181,7 @@ async function onBeforeRequest(details) {
     (details.tabId >= 0 && topHost.get(details.tabId)) ||
     hostOf((details.frameAncestors && details.frameAncestors.length &&
       details.frameAncestors[details.frameAncestors.length - 1].url) || details.documentUrl || "");
-  if (page && isAllowed(page)) {
+  if (page && isAllowed(page, details.incognito)) {
     return {};
   }
   const hit = listed(host);
@@ -186,12 +196,18 @@ browser.webRequest.onBeforeRequest.addListener(onBeforeRequest, { urls: ["<all_u
 browser.tabs.onRemoved.addListener(tabId => topHost.delete(tabId));
 
 // The blocked page's "Allow this site" button.
-browser.runtime.onMessage.addListener(message => {
-  if (message && message.type === "allow" && typeof message.host === "string") {
-    const host = message.host.toLowerCase();
+browser.runtime.onMessage.addListener((message, sender) => {
+  if (sender.url?.split("?")[0] !== browser.runtime.getURL("blocked.html")) return undefined;
+  if (message?.type !== "allow" || typeof message.host !== "string") return undefined;
+
+  const incognito = sender.tab?.incognito === true;
+  const host = message.host.toLowerCase();
+  if (!send({ type: "allow", host, private: incognito })) return Promise.resolve({ ok: false });
+
+  if (incognito) {
+    privateOverrides.set(host, false);
+  } else {
     allowed.add(host);
-    send({ type: "allow", host });
-    return Promise.resolve({ ok: true });
   }
-  return undefined;
+  return Promise.resolve({ ok: true });
 });

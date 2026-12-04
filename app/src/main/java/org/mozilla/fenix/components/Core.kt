@@ -437,7 +437,7 @@ class Core(
                 io.github.billyke2000s.blockbrowser.media.MediaFinder.install(engine, this)
 
                 // Block Browser: its own ad blocker.
-                io.github.billyke2000s.blockbrowser.blocking.AdBlocker.install(context, engine)
+                io.github.billyke2000s.blockbrowser.blocking.AdBlocker.install(context, engine, this)
 
                 applicationScope.launch {
                     val providerList = serpTelemetryRepository.updateProviderList()

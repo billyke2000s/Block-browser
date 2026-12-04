@@ -2848,7 +2848,7 @@ class Settings(
     var showTopRecentSites by
         booleanPreference(
             appContext.getPreferenceKey(R.string.pref_key_show_top_recent_sites),
-            default = false,
+            default = true,
         )
 
     /**

@@ -125,9 +125,7 @@ class ShortcutMenuItemProvider(
         val url = target.browserSessionFrom(browserStore.state)?.getTabUrl() ?: return
         val shortcut = pinnedSiteStorage.getPinnedSites().firstOrNull { it.url == url } ?: return
 
-        // Removing a shortcut also deletes the history entries of that page, which will run until completion even if
-        // the coroutine is canceled. As such the work outliving the menu must not reference this provider, which would
-        // otherwise be leaked while waiting for it.
+        // Complete storage updates even if the menu closes while the removal runs.
         val removeTopSite = topSitesUseCases.removeTopSites
         applicationScope.async { removeTopSite(topSite = shortcut) }.await()
 

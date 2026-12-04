@@ -595,6 +595,7 @@ class MenuDialogFragment : BottomSheetDialogFragment() {
                                 isAdBlockingOn =
                                     io.github.billyke2000s.blockbrowser.blocking.AdBlocker.isBlockingOn(
                                         selectedTab?.content?.url?.toUri()?.host,
+                                        private = selectedTab?.content?.private == true,
                                     ),
                                 onAdBlockingMenuClick = {
                                     // Block Browser: toggle the ad blocker for this site, then reload it.
@@ -602,7 +603,8 @@ class MenuDialogFragment : BottomSheetDialogFragment() {
                                     val bbHost = bbTab?.content?.url?.toUri()?.host
                                     if (bbTab != null && !bbHost.isNullOrEmpty()) {
                                         val bbBlocker = io.github.billyke2000s.blockbrowser.blocking.AdBlocker
-                                        bbBlocker.setBlockingOn(bbHost, !bbBlocker.isBlockingOn(bbHost))
+                                        val private = bbTab.content.private
+                                        bbBlocker.setBlockingOn(bbHost, !bbBlocker.isBlockingOn(bbHost, private), private)
                                         requireComponents.useCases.sessionUseCases.reload(bbTab.id)
                                     }
                                     dismissAllowingStateLoss()

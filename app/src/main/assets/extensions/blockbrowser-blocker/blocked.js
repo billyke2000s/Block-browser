@@ -21,6 +21,6 @@ document.getElementById("allow").addEventListener("click", async () => {
   if (!host || !/^https?:\/\//i.test(url)) {
     return;
   }
-  await browser.runtime.sendMessage({ type: "allow", host });
-  location.replace(url);
+  const reply = await browser.runtime.sendMessage({ type: "allow", host });
+  if (reply?.ok) location.replace(url);
 });

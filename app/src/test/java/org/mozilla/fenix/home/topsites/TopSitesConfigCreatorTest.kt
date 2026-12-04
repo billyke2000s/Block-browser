@@ -19,6 +19,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.mozilla.fenix.home.blocklist.stripAndHash
 import org.mozilla.fenix.home.topsites.TopSitesConfigConstants.AMAZON_SPONSORED_TITLE
 import org.mozilla.fenix.home.topsites.TopSitesConfigConstants.EBAY_SPONSORED_TITLE
 import org.mozilla.fenix.home.topsites.TopSitesConfigConstants.TOP_SITES_PROVIDER_LIMIT
@@ -117,5 +118,18 @@ class TopSitesConfigCreatorTest {
 
         assertNotNull(topSitesConfig.providerConfig)
         assertEquals(TOP_SITES_PROVIDER_LIMIT, topSitesConfig.providerConfig?.limit)
+    }
+
+    @Test
+    fun `WHEN a suggested site is dismissed THEN it is excluded from home suggestions`() {
+        FxNimbus.features.homepageHideFrecentTopSites.withCachedValue(HomepageHideFrecentTopSites(enabled = false))
+        every { settings.homescreenBlocklist } returns setOf("https://www.example.org/".stripAndHash())
+        every { settings.frecencyFilterQuery } returns ""
+        val filter = assertNotNull(getTopSitesConfig(settings, browserStore)().frecencyConfig?.frecencyFilter)
+
+        val dismissed = TopSite.Frecent(id = 1L, title = "Hidden", url = "https://example.org", createdAt = 0)
+        val visible = TopSite.Frecent(id = 2L, title = "Visible", url = "https://example.com", createdAt = 0)
+        assertFalse(filter(dismissed))
+        assertTrue(filter(visible))
     }
 }
