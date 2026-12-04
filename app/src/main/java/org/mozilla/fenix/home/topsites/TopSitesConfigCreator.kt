@@ -14,6 +14,7 @@ import mozilla.components.feature.top.sites.TopSitesFrecencyConfig
 import mozilla.components.feature.top.sites.TopSitesProviderConfig
 import org.mozilla.fenix.ext.containsQueryParameters
 import org.mozilla.fenix.home.HomeFragment
+import org.mozilla.fenix.home.blocklist.stripAndHash
 import org.mozilla.fenix.home.topsites.TopSitesConfigConstants.AMAZON_SEARCH_ENGINE_NAME
 import org.mozilla.fenix.home.topsites.TopSitesConfigConstants.AMAZON_SPONSORED_TITLE
 import org.mozilla.fenix.home.topsites.TopSitesConfigConstants.EBAY_SPONSORED_TITLE
@@ -34,6 +35,8 @@ internal fun getTopSitesConfig(
     store: BrowserStore,
 ): () -> TopSitesConfig {
     return {
+        val dismissed = settings.homescreenBlocklist
+        val sponsoredQuery = settings.frecencyFilterQuery
         val limit = if (settings.suppressSponsoredTopSitesEnabled) 0 else TOP_SITES_PROVIDER_LIMIT
         TopSitesConfig(
             totalSites = settings.topSitesMaxLimit,
@@ -42,7 +45,8 @@ internal fun getTopSitesConfig(
                     null
                 } else {
                     TopSitesFrecencyConfig(frecencyTresholdOption = FrecencyThresholdOption.SKIP_ONE_TIME_PAGES) {
-                        !it.url.toUri().containsQueryParameters(settings.frecencyFilterQuery)
+                        it.url.stripAndHash() !in dismissed &&
+                            (sponsoredQuery.isBlank() || !it.url.toUri().containsQueryParameters(sponsoredQuery))
                     }
                 },
             providerConfig =

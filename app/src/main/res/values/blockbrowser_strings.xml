@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+<!-- Block Browser's own strings (English only for now). -->
+<resources>
+    <string name="bb_menu_download_video" translatable="false">Download video</string>
+    <string name="bb_video_none_title" translatable="false">No video found yet</string>
+    <string name="bb_video_none_message" translatable="false">Start playing the video on this page, then tap Download video again.\n\nCopy-protected (DRM) videos and live streams can\'t be downloaded.</string>
+    <string name="bb_video_fullscreen_unavailable" translatable="false">Block Browser couldn\'t identify a downloadable source for the fullscreen player. Leave fullscreen and use the Download video menu to choose from videos detected on the page.</string>
+    <string name="bb_video_checking" translatable="false">Checking the videos on this page…</string>
+    <string name="bb_video_choose" translatable="false">Choose a video</string>
+    <string name="bb_video_choose_quality" translatable="false">Choose a quality</string>
+    <string name="bb_video_cant_title" translatable="false">Can\'t download this video</string>
+    <string name="bb_video_stream" translatable="false">Video stream</string>
+    <string name="bb_video_file" translatable="false">Video file</string>
+    <string name="bb_video_started" translatable="false">Downloading in the background. Progress is in your notifications.</string>
+    <string name="bb_video_channel" translatable="false">Video downloads</string>
+    <string name="bb_video_preparing" translatable="false">Preparing download…</string>
+    <string name="bb_video_converting" translatable="false">Saving video…</string>
+    <string name="bb_video_progress" translatable="false">%1$d%% · %2$s</string>
+    <string name="bb_video_done" translatable="false">Saved to Downloads. Tap to open.</string>
+    <string name="bb_video_failed" translatable="false">Download failed</string>
+    <string name="bb_video_cancel" translatable="false">Cancel</string>
+    <string name="bb_video_storage_permission" translatable="false">Block Browser needs permission to save files. Download any file once and allow it, then try again.</string>
+    <string name="bb_home_blocked_title" translatable="false">Ads and trackers blocked</string>
+    <string name="bb_home_today" translatable="false">Today</string>
+    <string name="bb_home_session" translatable="false">This session</string>
+    <string name="bb_home_all_time" translatable="false">All time</string>
+    <string name="bb_home_last_7_days" translatable="false">Last 7 days</string>
+    <string name="bb_home_most_blocked" translatable="false">Most blocked</string>
+    <string name="bb_home_protecting" translatable="false">Protecting against %1$s known ad, tracker and malware domains</string>
+    <string name="bb_menu_ad_blocking" translatable="false">Ad blocking</string>
+    <string name="bb_menu_ad_blocking_on" translatable="false">On</string>
+    <string name="bb_menu_ad_blocking_off" translatable="false">Off</string>
+    <string name="bb_bookmarks_export" translatable="false">Export bookmarks</string>
+    <string name="bb_bookmarks_export_done" translatable="false">Bookmarks exported</string>
+    <string name="bb_bookmarks_export_failed" translatable="false">Could not export bookmarks</string>
+    <string name="bb_video_aspect" translatable="false">Aspect ratio</string>
+    <string name="bb_video_aspect_unavailable" translatable="false">Aspect controls are unavailable for this player.</string>
+    <string-array name="bb_video_aspect_modes" translatable="false">
+        <item>Fit</item>
+        <item>Fill</item>
+        <item>Zoom</item>
+        <item>16:9</item>
+        <item>4:3</item>
+    </string-array>
+    <string name="bb_about_releases" translatable="false">Block Browser releases</string>
+</resources>

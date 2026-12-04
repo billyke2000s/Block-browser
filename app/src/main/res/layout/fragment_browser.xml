@@ -44,6 +44,32 @@
                 android:visibility="gone"
                 android:importantForAccessibility="no" />
 
+            <LinearLayout
+                android:id="@+id/fullscreenVideoControls"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top|end"
+                android:layout_margin="12dp"
+                android:elevation="8dp"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/fullscreenVideoDownload"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="end"
+                    android:text="@string/bb_menu_download_video" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/fullscreenVideoAspect"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="end"
+                    android:text="@string/bb_video_aspect" />
+
+            </LinearLayout>
+
             <ViewStub
                 android:id="@+id/findInPageViewStub"
                 android:layout_width="match_parent"

@@ -2,7 +2,7 @@
 
 A full Android web browser with ad blocking built in. It is a fork of [Iceraven](https://github.com/fork-maintainers/iceraven-browser), which is itself a fork of Firefox for Android (Fenix). So it runs on Mozilla's Gecko engine and keeps Firefox's features: tabs and tab groups, add-ons, sync, password manager, reader view, private tabs, `about:config`, and so on.
 
-This replaces the earlier WebView-based [Blockbrowser](https://github.com/billyke2000s/Blockbrowser), which couldn't get close to a full browser on top of Android System WebView.
+This is the Gecko-based successor to [the original WebView-based Block Browser](https://github.com/billyke2000s/Blockbrowser).
 
 Block Browser is not made, endorsed or supported by Mozilla or the Iceraven maintainers.
 
@@ -11,11 +11,40 @@ Block Browser is not made, endorsed or supported by Mozilla or the Iceraven main
 | Change | Where |
 |---|---|
 | Name, icon, logo and package name (`io.github.billyke2000s.blockbrowser`), so it installs alongside Firefox and Iceraven | `app/build.gradle`, `app/src/forkRelease/res/`, CI string replacement |
-| Offers to install **uBlock Origin** on first start (Firefox's normal add-on prompt; it's from addons.mozilla.org and updates itself) | `app/src/main/java/io/github/billyke2000s/blockbrowser/UBlockOriginOffer.kt` |
+| **Its own ad blocker**: a built-in extension blocks requests to about 215,000 advertising, tracking and malware domains (StevenBlack hosts + HaGeZi Multi PRO, refreshed on every CI build). A page on a blocked domain shows an explanation with "Allow this site". **⋮ → Ad blocking** turns it off or on for the current site. No uBlock Origin or other add-on is installed | `app/src/main/assets/extensions/blockbrowser-blocker/`, `app/src/main/java/io/github/billyke2000s/blockbrowser/blocking/`, `automation/blockbrowser/update-blocklist.sh` |
+| **Home page like the old Block Browser**: logo, search box in the middle, shortcuts, ads and trackers blocked today / this session / all time, a 7-day chart and the most blocked domains (private tabs do not populate the dashboard). Address bar at the top, no Firefox stories | `blocking/BlockStatsSection.kt`, `home/ui/Homepage.kt`, `Settings.kt` |
 | Enhanced Tracking Protection is **Strict** by default (Iceraven/Firefox: Standard) | `Settings.kt`, `tracking_protection_preferences.xml` |
+| **Download video** in the menu (under Find in page): saves a video the page played. Plain files go to the normal download manager; HLS (`.m3u8`) and DASH (`.mpd`) streams are downloaded in the background with a progress notification and saved to Downloads as MP4 (or WebM for VP9 video), without re-encoding | `app/src/main/java/io/github/billyke2000s/blockbrowser/media/`, `app/src/main/assets/extensions/blockbrowser-media/` |
 | CI builds on every push, signs with the project key and publishes a release | `.github/workflows/build.yml`, `automation/blockbrowser/sign-apks.sh` |
 
-Planned: a built-in "Download video" menu item for plain video files and HLS/DASH streams. DRM-protected video is out of scope and won't be supported.
+### Moving bookmarks from the WebView app
+
+The two browsers use separate Android packages and can be installed side by side. Export bookmarks as HTML from the original app's **Bookmarks → Import / Export** menu, then import the file through the Gecko app's **Bookmarks** menu. You can also export HTML from that menu to back up the Gecko app's bookmarks. History, open tabs, preferences and site data stay in the app where they were created.
+
+### Video downloads
+
+Use **Download video** in fullscreen to save a confirmed source from the active player. If the source cannot be identified, exit fullscreen and use the page-wide **Download video** menu to choose from detected media. **Aspect ratio** in fullscreen offers Fit, Fill, Zoom, 16:9 and 4:3 where Gecko exposes the player to the built-in extension.
+
+A small built-in extension watches the responses each tab receives and notes video files, HLS playlists and DASH manifests (`assets/extensions/blockbrowser-media/`). **Download video** then checks each one, lets you pick a video and a quality, and downloads it through the browser's own network stack, so signed-in pages and private tabs keep working.
+
+What it won't do, on purpose or because it can't:
+
+- **Copy-protected (DRM) or encrypted video is refused.** That includes Netflix, Disney+, Prime Video and most paid streaming. Block Browser does not get around copy protection.
+- **Live streams** are refused; only finished videos can be saved.
+- **DASH manifests with several periods** (often adverts spliced in) aren't supported yet.
+- **YouTube** doesn't serve its web player as plain HLS/DASH, so it generally isn't detected.
+- If nothing is found, start playing the video first: players often only load the stream once playback starts.
+
+The playlist/manifest parsers and the downloader have JVM tests in `app/src/test/java/io/github/billyke2000s/blockbrowser/media/`. They need no Android SDK:
+
+```sh
+# from the repo root, with junit-4.13.2.jar and hamcrest-core-1.3.jar in ./lib
+M=app/src/main/java/io/github/billyke2000s/blockbrowser/media
+T=app/src/test/java/io/github/billyke2000s/blockbrowser/media
+javac -d out -cp lib/junit-4.13.2.jar $M/HlsPlaylist.java $M/DashManifest.java $M/StreamDownload.java $M/StreamTrack.java $M/StreamUrls.java $T/*.java
+java -cp out:lib/junit-4.13.2.jar:lib/hamcrest-core-1.3.jar org.junit.runner.JUnitCore \
+  io.github.billyke2000s.blockbrowser.media.HlsPlaylistTest io.github.billyke2000s.blockbrowser.media.DashManifestTest io.github.billyke2000s.blockbrowser.media.StreamDownloadTest
+```
 
 ## Install
 
@@ -23,7 +52,7 @@ Planned: a built-in "Download video" menu item for plain video files and HLS/DAS
 2. Download **block-browser-arm64-v8a.apk** (almost every phone from the last several years). Older 32-bit phones need `armeabi-v7a`.
 3. Open it and allow installs from your browser or file manager if Android asks.
 
-Android 8.0 or newer is required.
+Android 8.0 or newer is required. **Settings → About Block Browser → Block Browser releases** opens the current release and APKs.
 
 ## Signing
 
@@ -55,6 +84,10 @@ The unsigned APKs appear in `gradle/build/app/outputs/apk/forkRelease/`; sign th
 ## Updating from upstream
 
 The `iceraven` branch tracks Iceraven. To pull in a new Iceraven/Firefox release, merge `fork-maintainers/iceraven-browser`'s `iceraven` branch. Block Browser's changes are deliberately small and listed in the table above, so conflicts should stay limited to those files. Iceraven's own `ci.yml` and `release.yml` workflows were removed here; keep them removed when merging.
+
+## Blocklist licences
+
+The bundled blocklist combines [StevenBlack's hosts](https://github.com/StevenBlack/hosts) (MIT) and [HaGeZi Multi PRO](https://github.com/hagezi/dns-blocklists) (GPL-3.0); its header records the versions used.
 
 ## License
 

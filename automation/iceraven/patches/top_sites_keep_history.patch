@@ -1,0 +1,15 @@
+diff --git a/components/feature/top-sites/src/main/java/mozilla/components/feature/top/sites/DefaultTopSitesStorage.kt b/components/feature/top-sites/src/main/java/mozilla/components/feature/top/sites/DefaultTopSitesStorage.kt
+index 1c63e40..52c7cf7 100644
+--- a/components/feature/top-sites/src/main/java/mozilla/components/feature/top/sites/DefaultTopSitesStorage.kt
++++ b/components/feature/top-sites/src/main/java/mozilla/components/feature/top/sites/DefaultTopSitesStorage.kt
+@@ -109,10 +109,4 @@ private constructor(
+         }
+
+-        // Remove the top site from both history and pinned sites storage to avoid having it
+-        // show up as a frecent site if it is a pinned site.
+-        if (topSite !is TopSite.Provided) {
+-            historyStorage.deleteVisitsFor(topSite.url)
+-        }
+-
+         notifyObservers { onStorageUpdated() }
+     }

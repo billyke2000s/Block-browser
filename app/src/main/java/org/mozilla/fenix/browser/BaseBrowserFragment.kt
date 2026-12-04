@@ -19,6 +19,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityManager
+import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
 import androidx.annotation.CallSuper
 import androidx.annotation.VisibleForTesting
@@ -47,6 +48,8 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar.LENGTH_LONG
 import java.lang.ref.WeakReference
 import kotlin.coroutines.cancellation.CancellationException
+import io.github.billyke2000s.blockbrowser.media.MediaFinder
+import io.github.billyke2000s.blockbrowser.media.VideoDownloadFlow
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -2324,6 +2327,28 @@ abstract class BaseBrowserFragment :
     @VisibleForTesting
     internal fun fullScreenChanged(inFullScreen: Boolean) {
         val activity = activity ?: return
+        binding.fullscreenVideoControls.isVisible = inFullScreen
+        binding.fullscreenVideoAspect.setOnClickListener {
+            val tab = getCurrentTab() ?: return@setOnClickListener
+            val modes = listOf("fit", "fill", "zoom", "wide", "classic")
+            MaterialAlertDialogBuilder(activity)
+                .setTitle(R.string.bb_video_aspect)
+                .setItems(R.array.bb_video_aspect_modes) { _, which ->
+                    if (getCurrentTab()?.id == tab.id && !MediaFinder.setFullscreenAspect(tab.id, modes[which])) {
+                        Toast.makeText(activity, R.string.bb_video_aspect_unavailable, Toast.LENGTH_SHORT).show()
+                    }
+                }
+                .show()
+        }
+        binding.fullscreenVideoDownload.setOnClickListener(
+            if (inFullScreen) {
+                View.OnClickListener {
+                    VideoDownloadFlow.start(activity, customTabSessionId, fullscreenOnly = true)
+                }
+            } else {
+                null
+            }
+        )
         if (inFullScreen) {
             // Close find in page bar if opened
             findInPageIntegration.onBackPressed()

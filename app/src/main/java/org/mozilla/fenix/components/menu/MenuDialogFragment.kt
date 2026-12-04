@@ -586,6 +586,29 @@ class MenuDialogFragment : BottomSheetDialogFragment() {
                                 onFindInPageMenuClick = {
                                     menuStore.dispatch(MenuAction.FindInPage)
                                 },
+                                onDownloadVideoMenuClick = {
+                                    // Block Browser: the flow shows its own dialogs over the activity.
+                                    val hostActivity = requireActivity()
+                                    dismissAllowingStateLoss()
+                                    io.github.billyke2000s.blockbrowser.media.VideoDownloadFlow.start(hostActivity)
+                                },
+                                isAdBlockingOn =
+                                    io.github.billyke2000s.blockbrowser.blocking.AdBlocker.isBlockingOn(
+                                        selectedTab?.content?.url?.toUri()?.host,
+                                        private = selectedTab?.content?.private == true,
+                                    ),
+                                onAdBlockingMenuClick = {
+                                    // Block Browser: toggle the ad blocker for this site, then reload it.
+                                    val bbTab = selectedTab
+                                    val bbHost = bbTab?.content?.url?.toUri()?.host
+                                    if (bbTab != null && !bbHost.isNullOrEmpty()) {
+                                        val bbBlocker = io.github.billyke2000s.blockbrowser.blocking.AdBlocker
+                                        val private = bbTab.content.private
+                                        bbBlocker.setBlockingOn(bbHost, !bbBlocker.isBlockingOn(bbHost, private), private)
+                                        requireComponents.useCases.sessionUseCases.reload(bbTab.id)
+                                    }
+                                    dismissAllowingStateLoss()
+                                },
                                 onBannerClick = {
                                     menuStore.dispatch(MenuAction.DefaultBrowserMenuBannerClicked)
                                     (context as? Activity)?.openSetDefaultBrowserOption()

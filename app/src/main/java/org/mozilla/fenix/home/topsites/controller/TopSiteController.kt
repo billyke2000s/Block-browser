@@ -242,9 +242,8 @@ class DefaultTopSiteController(
         }
 
         viewLifecycleScope.launch {
-            // Any top site sharing the URL of a default top site from the provider needs to be added to the blocklist,
-            // whatever its type, otherwise the default top site would reappear in its place.
-            val shouldBlock =
+            // Dismiss a suggested site without affecting its history. Also hide a provider default with the same URL.
+            val shouldBlock = topSite is TopSite.Frecent ||
                 defaultTopSitesProvider.getDefaultTopSites().any { it.url.hasSameBlocklistEntryAs(topSite.url) }
             appStore.dispatch(AppAction.RemoveTopSite(topSite = topSite, shouldBlock = shouldBlock))
 

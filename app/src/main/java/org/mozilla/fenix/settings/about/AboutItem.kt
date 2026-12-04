@@ -14,6 +14,7 @@ sealed class AboutItem {
 
 enum class AboutItemType {
     WHATS_NEW,
+    BLOCK_BROWSER_RELEASES,
     SUPPORT,
     PRIVACY_NOTICE,
     RIGHTS,
