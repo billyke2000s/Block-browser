@@ -4,8 +4,14 @@
 
 package io.github.billyke2000s.blockbrowser.zapper
 
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.core.content.edit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import mozilla.components.browser.state.state.BrowserState
 import mozilla.components.browser.state.store.BrowserStore
 import mozilla.components.concept.engine.Engine
@@ -23,6 +29,9 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * The page side is a small built-in extension (assets/extensions/blockbrowser-zapper). Its content script opens a
  * port to the app when a page loads; [start] sends the tab's port a message that shows the picker toolbar.
+ *
+ * The same extension does "Dark websites" (dark.js): the setting is sent to each page as its port connects, and to
+ * every open page when it changes.
  */
 object ElementZapper {
     private const val EXTENSION_ID = "zapper@blockbrowser.billyke2000s.github.io"
@@ -30,22 +39,48 @@ object ElementZapper {
     private const val MESSAGE_ID = "blockbrowserZapper"
     private val logger = Logger("ElementZapper")
 
+    private const val PREFS = "blockbrowser_page_tools"
+    private const val KEY_DARK = "dark_websites"
+
     private val ports = ConcurrentHashMap<String, Port>()
+    private var prefs: SharedPreferences? = null
+    private val _darkWebsites = MutableStateFlow(false)
+
+    /** Whether "Dark websites" is on. */
+    val darkWebsites: StateFlow<Boolean> = _darkWebsites.asStateFlow()
+
+    /** Turns "Dark websites" on or off for every open page and the ones loaded after. */
+    fun setDarkWebsites(on: Boolean) {
+        _darkWebsites.value = on
+        prefs?.edit { putBoolean(KEY_DARK, on) }
+        for ((tabId, port) in ports) {
+            if (!send(port, darkMessage())) ports.remove(tabId, port)
+        }
+    }
+
+    private fun darkMessage() = JSONObject().put("type", "dark").put("on", _darkWebsites.value)
+
+    private fun send(port: Port, message: JSONObject): Boolean =
+        try {
+            port.postMessage(message)
+            true
+        } catch (_: IllegalStateException) {
+            false
+        }
 
     /** Shows the picker on the tab's page. False when the page can't take it (not loaded yet, or not a web page). */
     fun start(tabId: String): Boolean {
         val port = ports[tabId] ?: return false
-        return try {
-            port.postMessage(JSONObject().put("type", "pick"))
-            true
-        } catch (_: IllegalStateException) {
-            ports.remove(tabId, port)
-            false
-        }
+        if (send(port, JSONObject().put("type", "pick"))) return true
+        ports.remove(tabId, port)
+        return false
     }
 
     /** Installs the extension and starts listening to every tab. Call once, with the browser's store. */
-    fun install(engine: Engine, store: BrowserStore) {
+    fun install(context: Context, engine: Engine, store: BrowserStore) {
+        prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).also {
+            _darkWebsites.value = it.getBoolean(KEY_DARK, false)
+        }
         engine.installBuiltInWebExtension(
             id = EXTENSION_ID,
             url = EXTENSION_URL,
@@ -81,6 +116,7 @@ object ElementZapper {
         override fun onPortConnected(port: Port) {
             // Each page load connects again; the newest port is the current page's.
             ports[tabId] = port
+            send(port, darkMessage())
         }
 
         override fun onPortDisconnected(port: Port) {

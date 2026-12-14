@@ -5,7 +5,7 @@
 "use strict";
 
 /*
- * Block Browser element remover. The "Remove elements" menu item asks this script (through the native port) to
+ * Block Browser element remover (dark.js, loaded first, shares this port for Dark websites). The "Remove elements" menu item asks this script (through the native port) to
  * show a toolbar over the page. The user then taps what is in the way (a pop-up, a sign-up wall, a cookie banner,
  * a dark backdrop) and removes it, or lets "Clear overlays" find full-screen overlays by itself.
  *
@@ -34,6 +34,7 @@ function connect() {
   p.onMessage.addListener(message => {
     retries = 0;
     if (message?.type === "pick") Picker.start();
+    else if (message?.type === "dark") Dark.set(message.on);
   });
   p.onDisconnect.addListener(() => {
     if (port === p) port = null;
@@ -112,7 +113,9 @@ const Picker = {
     host.setAttribute("data-blockbrowser-zapper", "");
     host.style.cssText =
       "all: initial !important; position: fixed !important; inset: 0 !important; " +
-      "z-index: 2147483647 !important; pointer-events: none !important; display: block !important;";
+      "z-index: 2147483647 !important; pointer-events: none !important; display: block !important; " +
+      // Dark websites inverts the page; invert the toolbar back so it looks the same.
+      `filter: ${Dark.style ? Dark.filter : "none"} !important;`;
     const root = host.attachShadow({ mode: "closed" });
     root.innerHTML = `
       <style>

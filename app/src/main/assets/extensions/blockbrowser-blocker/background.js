@@ -13,13 +13,17 @@
  * alone. Blocked requests are reported to the app in batches for the statistics on the home page; for private tabs
  * neither requests nor domains are reported.
  *
- * The app owns the list of sites with blocking turned off and sends it over the native port.
+ * The app owns the list of sites with blocking turned off, and the switch that turns blocking off everywhere, and
+ * sends them over the native port. How many requests each tab's current page had blocked is passed to that tab's
+ * content script (page.js), which hands it to the app for the site information panel.
  */
 
 const NATIVE_APP = "blockbrowserBlocker";
 const FLUSH_MS = 2000;
+const TAB_NOTIFY_MS = 500;
 
 let domains = null;
+let enabled = true;
 let allowed = new Set();
 let privateOverrides = new Map();
 let port = null;
@@ -27,6 +31,8 @@ let retryMs = 1000;
 const pendingHosts = new Map(); // host -> count, normal tabs
 let flushTimer = null;
 const topHost = new Map(); // tabId -> host of the page shown in it
+const tabBlocked = new Map(); // tabId -> requests blocked on the page shown in it (private tabs too; never stored)
+const tabTimers = new Map();
 
 const loading = fetch(browser.runtime.getURL("blocklist.txt"))
   .then(r => r.text())
@@ -99,6 +105,23 @@ function count(host, incognito) {
   }
 }
 
+function countTab(tabId) {
+  if (tabId < 0) return;
+  tabBlocked.set(tabId, (tabBlocked.get(tabId) || 0) + 1);
+  notifyTab(tabId);
+}
+
+function notifyTab(tabId) {
+  if (tabTimers.has(tabId)) return;
+  tabTimers.set(tabId, setTimeout(() => {
+    tabTimers.delete(tabId);
+    browser.tabs.sendMessage(tabId, { type: "count", count: tabBlocked.get(tabId) || 0 }, { frameId: 0 })
+      .catch(() => {
+        // The page's content script isn't there yet; it asks for the count when it starts.
+      });
+  }, TAB_NOTIFY_MS));
+}
+
 function flush() {
   flushTimer = null;
   if (!pendingHosts.size) {
@@ -141,6 +164,7 @@ function connect() {
     if (message && message.type === "allowed" && Array.isArray(message.hosts)) {
       allowed = new Set(message.hosts.map(h => String(h).toLowerCase()));
       privateOverrides = new Map(Object.entries(message.privateOverrides || {}));
+      enabled = message.enabled !== false;
     }
   });
   port.onDisconnect.addListener(() => {
@@ -165,17 +189,22 @@ async function onBeforeRequest(details) {
   if (details.type === "main_frame") {
     if (details.tabId >= 0) {
       topHost.set(details.tabId, host);
+      tabBlocked.set(details.tabId, 0);
     }
-    const hit = listed(host);
+    const hit = enabled && listed(host);
     if (!hit || isAllowed(host, details.incognito)) {
       return {};
     }
     count(hit, details.incognito);
+    countTab(details.tabId);
     return {
       redirectUrl:
         browser.runtime.getURL("blocked.html") +
         "?host=" + encodeURIComponent(host) + "&url=" + encodeURIComponent(details.url),
     };
+  }
+  if (!enabled) {
+    return {};
   }
   const page =
     (details.tabId >= 0 && topHost.get(details.tabId)) ||
@@ -189,14 +218,24 @@ async function onBeforeRequest(details) {
     return {};
   }
   count(hit, details.incognito);
+  countTab(details.tabId);
   return { cancel: true };
 }
 
 browser.webRequest.onBeforeRequest.addListener(onBeforeRequest, { urls: ["<all_urls>"] }, ["blocking"]);
-browser.tabs.onRemoved.addListener(tabId => topHost.delete(tabId));
+browser.tabs.onRemoved.addListener(tabId => {
+  topHost.delete(tabId);
+  tabBlocked.delete(tabId);
+  clearTimeout(tabTimers.get(tabId));
+  tabTimers.delete(tabId);
+});
 
 // The blocked page's "Allow this site" button.
 browser.runtime.onMessage.addListener((message, sender) => {
+  // page.js asking how many requests its page had blocked so far.
+  if (message?.type === "count" && sender.tab && sender.frameId === 0) {
+    return Promise.resolve({ count: tabBlocked.get(sender.tab.id) || 0 });
+  }
   if (sender.url?.split("?")[0] !== browser.runtime.getURL("blocked.html")) return undefined;
   if (message?.type !== "allow" || typeof message.host !== "string") return undefined;
 

@@ -5,19 +5,20 @@
       "id": "zapper@blockbrowser.billyke2000s.github.io"
     }
   },
-  "name": "Block Browser element remover",
+  "name": "Block Browser page tools",
   "version": "${version}",
-  "description": "Lets Block Browser's Remove elements menu item hide parts of a page, such as pop-ups and overlays that cover it.",
+  "description": "Block Browser's Remove elements (hide pop-ups and overlays that cover a page) and Dark websites.",
   "content_scripts": [
     {
       "matches": ["http://*/*", "https://*/*"],
-      "js": ["content.js"],
+      "js": ["dark.js", "content.js"],
       "run_at": "document_start",
       "all_frames": false
     }
   ],
   "permissions": [
     "geckoViewAddons",
+    "storage",
     "nativeMessaging",
     "nativeMessagingFromContent"
   ]

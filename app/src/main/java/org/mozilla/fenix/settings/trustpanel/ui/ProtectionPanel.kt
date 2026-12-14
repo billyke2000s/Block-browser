@@ -84,6 +84,7 @@ internal fun ProtectionPanel(
     onViewQWACClick: () -> Unit,
     onIPProtectionToggle: () -> Unit,
     onIPProtectionNavigate: () -> Unit,
+    blockBrowserSection: @Composable () -> Unit = {},
 ) {
     val isSiteProtectionEnabled = isTrackingProtectionEnabled && isGlobalTrackingProtectionEnabled
     MenuScaffold(
@@ -102,6 +103,9 @@ internal fun ProtectionPanel(
             numberOfTrackersBlocked = numberOfTrackersBlocked,
             onTrackerBlockedMenuClick = onTrackerBlockedMenuClick,
         )
+
+        // Block Browser: its own ad blocker's count and switch for this site.
+        blockBrowserSection()
 
         TrackingProtectionMenuGroup(
             isLocalPdf = isLocalPdf,

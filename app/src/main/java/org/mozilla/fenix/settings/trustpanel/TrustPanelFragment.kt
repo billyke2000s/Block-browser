@@ -380,6 +380,18 @@ class TrustPanelFragment : BottomSheetDialogFragment() {
                                     )
                                     store.dispatch(TrustPanelAction.Navigate.IPProtectionSettings)
                                 },
+                                blockBrowserSection = {
+                                    if (!args.isLocalPdf) {
+                                        io.github.billyke2000s.blockbrowser.blocking.SiteAdBlockingGroup(
+                                            tabId = args.sessionId,
+                                            url = sessionState?.content?.url ?: args.url,
+                                            private = sessionState?.content?.private ?: false,
+                                            onChanged = {
+                                                requireComponents.useCases.sessionUseCases.reload(args.sessionId)
+                                            },
+                                        )
+                                    }
+                                },
                             )
                         }
 

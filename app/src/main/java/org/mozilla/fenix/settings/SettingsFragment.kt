@@ -361,6 +361,12 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
 
     @Suppress("LongMethod", "CyclomaticComplexMethod")
     override fun onPreferenceTreeClick(preference: Preference): Boolean {
+        // Block Browser: its own Privacy and security screen opens over Settings.
+        if (preference.key == BB_PRIVACY_KEY) {
+            io.github.billyke2000s.blockbrowser.blocking.BlockingScreensFragment.show(requireActivity())
+            return true
+        }
+
         // Hide the scrollbar so the animation looks smoother
         val recyclerView = requireView().findViewById<RecyclerView>(R.id.recycler_view)
         recyclerView.isVerticalScrollBarEnabled = false
@@ -932,6 +938,8 @@ class SettingsFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFragment 
     }
 
     companion object {
+        /** Block Browser: key of its Privacy and security entry (preferences.xml). */
+        const val BB_PRIVACY_KEY = "bb_privacy_and_security"
         private const val SCROLL_INDICATOR_DELAY = 10L
         private const val FXA_SYNC_OVERRIDE_EXIT_DELAY = 2000L
         private const val AMO_COLLECTION_OVERRIDE_EXIT_DELAY = 3000L
