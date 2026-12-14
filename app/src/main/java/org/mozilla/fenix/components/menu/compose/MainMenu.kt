@@ -178,6 +178,7 @@ fun MainMenu(
     moreSettingsSubmenu: @Composable () -> Unit,
     extensionSubmenu: @Composable () -> Unit,
     onDownloadVideoMenuClick: () -> Unit = {},
+    onRemoveElementsMenuClick: () -> Unit = {},
     isAdBlockingOn: Boolean = true,
     onAdBlockingMenuClick: () -> Unit = {},
 ) {
@@ -304,6 +305,7 @@ fun MainMenu(
                 onSwitchToDesktopSiteMenuClick = onSwitchToDesktopSiteMenuClick,
                 onFindInPageMenuClick = onFindInPageMenuClick,
                 onDownloadVideoMenuClick = onDownloadVideoMenuClick,
+                onRemoveElementsMenuClick = onRemoveElementsMenuClick,
                 isAdBlockingOn = isAdBlockingOn,
                 onAdBlockingMenuClick = onAdBlockingMenuClick,
                 onMoreMenuClick = onMoreMenuClick,
@@ -388,6 +390,7 @@ private fun ToolsAndActionsMenuGroup(
     moreSettingsSubmenu: @Composable () -> Unit,
     extensionSubmenu: @Composable () -> Unit,
     onDownloadVideoMenuClick: () -> Unit = {},
+    onRemoveElementsMenuClick: () -> Unit = {},
     isAdBlockingOn: Boolean = true,
     onAdBlockingMenuClick: () -> Unit = {},
 ) {
@@ -430,6 +433,13 @@ private fun ToolsAndActionsMenuGroup(
             label = stringResource(id = R.string.bb_menu_download_video),
             beforeIconPainter = painterResource(id = iconsR.drawable.mozac_ic_download_24),
             onClick = onDownloadVideoMenuClick,
+        )
+
+        // Block Browser: tap pop-ups and overlays that cover the page to hide them.
+        MenuItem(
+            label = stringResource(id = R.string.bb_menu_remove_elements),
+            beforeIconPainter = painterResource(id = iconsR.drawable.mozac_ic_delete_24),
+            onClick = onRemoveElementsMenuClick,
         )
 
         // Block Browser: turn its ad blocker off or on for the current site.

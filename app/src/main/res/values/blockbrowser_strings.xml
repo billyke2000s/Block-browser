@@ -45,5 +45,7 @@
         <item>16:9</item>
         <item>4:3</item>
     </string-array>
+    <string name="bb_menu_remove_elements" translatable="false">Remove elements</string>
+    <string name="bb_remove_elements_unavailable" translatable="false">Can\'t remove elements on this page. Wait for it to finish loading, or reload it and try again.</string>
     <string name="bb_about_releases" translatable="false">Block Browser releases</string>
 </resources>

@@ -592,6 +592,20 @@ class MenuDialogFragment : BottomSheetDialogFragment() {
                                     dismissAllowingStateLoss()
                                     io.github.billyke2000s.blockbrowser.media.VideoDownloadFlow.start(hostActivity)
                                 },
+                                onRemoveElementsMenuClick = {
+                                    // Block Browser: show the element picker over the current page.
+                                    val bbTabId = selectedTab?.id
+                                    val bbStarted = bbTabId != null &&
+                                        io.github.billyke2000s.blockbrowser.zapper.ElementZapper.start(bbTabId)
+                                    if (!bbStarted) {
+                                        android.widget.Toast.makeText(
+                                            requireContext().applicationContext,
+                                            R.string.bb_remove_elements_unavailable,
+                                            android.widget.Toast.LENGTH_LONG,
+                                        ).show()
+                                    }
+                                    dismissAllowingStateLoss()
+                                },
                                 isAdBlockingOn =
                                     io.github.billyke2000s.blockbrowser.blocking.AdBlocker.isBlockingOn(
                                         selectedTab?.content?.url?.toUri()?.host,

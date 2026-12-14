@@ -1,0 +1,24 @@
+{
+  "manifest_version": 2,
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "zapper@blockbrowser.billyke2000s.github.io"
+    }
+  },
+  "name": "Block Browser element remover",
+  "version": "${version}",
+  "description": "Lets Block Browser's Remove elements menu item hide parts of a page, such as pop-ups and overlays that cover it.",
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content.js"],
+      "run_at": "document_start",
+      "all_frames": false
+    }
+  ],
+  "permissions": [
+    "geckoViewAddons",
+    "nativeMessaging",
+    "nativeMessagingFromContent"
+  ]
+}

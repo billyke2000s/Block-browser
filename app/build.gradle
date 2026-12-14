@@ -894,7 +894,14 @@ tasks.register("updateBlockBrowserExtensionVersion", Copy) { task ->
 tasks.register("updateBlockBrowserBlockerVersion", Copy) { task ->
     updateExtensionVersion(task, 'src/main/assets/extensions/blockbrowser-blocker', rootProject.ext.config.componentsVersion)
 }
-preBuild.dependsOn updateBlockBrowserExtensionVersion, updateBlockBrowserBlockerVersion
+tasks.register("updateBlockBrowserZapperVersion", Copy) { task ->
+    updateExtensionVersion(task, 'src/main/assets/extensions/blockbrowser-zapper', rootProject.ext.config.componentsVersion)
+}
+preBuild.dependsOn updateBlockBrowserExtensionVersion, updateBlockBrowserBlockerVersion, updateBlockBrowserZapperVersion
 tasks.matching { it.name.startsWith("explodeAssetSource") }.configureEach { t ->
-    t.dependsOn(tasks.named("updateBlockBrowserExtensionVersion"), tasks.named("updateBlockBrowserBlockerVersion"))
+    t.dependsOn(
+        tasks.named("updateBlockBrowserExtensionVersion"),
+        tasks.named("updateBlockBrowserBlockerVersion"),
+        tasks.named("updateBlockBrowserZapperVersion"),
+    )
 }

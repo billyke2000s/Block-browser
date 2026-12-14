@@ -1,0 +1,92 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+package io.github.billyke2000s.blockbrowser.zapper
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import mozilla.components.browser.state.state.BrowserState
+import mozilla.components.browser.state.store.BrowserStore
+import mozilla.components.concept.engine.Engine
+import mozilla.components.concept.engine.EngineSession
+import mozilla.components.concept.engine.webextension.MessageHandler
+import mozilla.components.concept.engine.webextension.Port
+import mozilla.components.concept.engine.webextension.WebExtension
+import mozilla.components.lib.state.ext.flowScoped
+import mozilla.components.support.base.log.logger.Logger
+import org.json.JSONObject
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * "Remove elements" in the menu: lets the user tap pop-ups, walls and banners that cover a page and hide them.
+ *
+ * The page side is a small built-in extension (assets/extensions/blockbrowser-zapper). Its content script opens a
+ * port to the app when a page loads; [start] sends the tab's port a message that shows the picker toolbar.
+ */
+object ElementZapper {
+    private const val EXTENSION_ID = "zapper@blockbrowser.billyke2000s.github.io"
+    private const val EXTENSION_URL = "resource://android/assets/extensions/blockbrowser-zapper/"
+    private const val MESSAGE_ID = "blockbrowserZapper"
+    private val logger = Logger("ElementZapper")
+
+    private val ports = ConcurrentHashMap<String, Port>()
+
+    /** Shows the picker on the tab's page. False when the page can't take it (not loaded yet, or not a web page). */
+    fun start(tabId: String): Boolean {
+        val port = ports[tabId] ?: return false
+        return try {
+            port.postMessage(JSONObject().put("type", "pick"))
+            true
+        } catch (_: IllegalStateException) {
+            ports.remove(tabId, port)
+            false
+        }
+    }
+
+    /** Installs the extension and starts listening to every tab. Call once, with the browser's store. */
+    fun install(engine: Engine, store: BrowserStore) {
+        engine.installBuiltInWebExtension(
+            id = EXTENSION_ID,
+            url = EXTENSION_URL,
+            onSuccess = { extension ->
+                if (!extension.isAllowedInPrivateBrowsing()) {
+                    engine.setAllowedInPrivateBrowsing(
+                        extension,
+                        true,
+                        onError = { e -> logger.warn("Element remover not enabled in private tabs", e) },
+                    )
+                }
+                store.flowScoped(dispatcher = Dispatchers.Main) { flow -> registerHandlers(flow, extension) }
+            },
+            onError = { e -> logger.error("Could not install the element remover", e) },
+        )
+    }
+
+    private suspend fun registerHandlers(flow: Flow<BrowserState>, extension: WebExtension) {
+        flow.collect { state ->
+            val tabs = (state.tabs + state.customTabs).associateBy { it.id }
+            ports.keys.retainAll(tabs.keys)
+            for (tab in tabs.values) {
+                val session = tab.engineState.engineSession ?: continue
+                if (!extension.hasContentMessageHandler(session, MESSAGE_ID)) {
+                    ports.remove(tab.id)
+                    extension.registerContentMessageHandler(session, MESSAGE_ID, Handler(tab.id))
+                }
+            }
+        }
+    }
+
+    private class Handler(private val tabId: String) : MessageHandler {
+        override fun onPortConnected(port: Port) {
+            // Each page load connects again; the newest port is the current page's.
+            ports[tabId] = port
+        }
+
+        override fun onPortDisconnected(port: Port) {
+            ports.remove(tabId, port)
+        }
+
+        override fun onMessage(message: Any, source: EngineSession?): Any? = null
+    }
+}
