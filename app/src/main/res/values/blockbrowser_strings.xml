@@ -45,5 +45,55 @@
         <item>16:9</item>
         <item>4:3</item>
     </string-array>
+    <string name="bb_menu_remove_elements" translatable="false">Remove elements</string>
+    <string name="bb_remove_elements_unavailable" translatable="false">Can\'t remove elements on this page. Wait for it to finish loading, or reload it and try again.</string>
+    <string name="bb_back" translatable="false">Back</string>
+    <string name="bb_ok" translatable="false">OK</string>
+    <string name="bb_cancel" translatable="false">Cancel</string>
+    <string name="bb_menu_blocking_stats" translatable="false">Blocking statistics</string>
+    <string name="bb_menu_full_screen" translatable="false">Full screen</string>
+    <string name="bb_exit_full_screen" translatable="false">Exit full screen</string>
+    <string name="bb_menu_dark_websites" translatable="false">Dark websites</string>
+    <string name="bb_settings_privacy_title" translatable="false">Block Browser privacy and security</string>
+    <string name="bb_settings_privacy_summary" translatable="false">Ad blocking, tracking links and blocking statistics</string>
+    <string name="bb_privacy_title" translatable="false">Privacy and security</string>
+    <string name="bb_privacy_ad_blocking" translatable="false">Ad and tracker blocking</string>
+    <string name="bb_privacy_ad_blocking_on" translatable="false">%1$s domains on the blocklist · %2$s requests blocked this session</string>
+    <string name="bb_privacy_ad_blocking_off" translatable="false">Off on every site. Ads, trackers and malware domains load normally.</string>
+    <string name="bb_privacy_stats_summary" translatable="false">Totals, most blocked addresses and daily counts, kept on this device</string>
+    <string name="bb_privacy_strip_links" translatable="false">Remove tracking from links</string>
+    <string name="bb_privacy_strip_links_summary" translatable="false">Removes tracking codes such as utm_source, fbclid and gclid from page addresses</string>
+    <string name="bb_privacy_firefox_protections" translatable="false">Tracking protection, cookies and site settings</string>
+    <string name="bb_privacy_firefox_protections_summary" translatable="false">Strict tracking protection, third-party cookies, exceptions</string>
+    <string name="bb_privacy_clear_data" translatable="false">Clear browsing data</string>
+    <string name="bb_privacy_limits" translatable="false">What Block Browser can and can\'t protect</string>
+    <string name="bb_privacy_limits_text" translatable="false">Block Browser stops requests to about 215,000 known advertising, tracking and malware domains, and Firefox\'s strict tracking protection blocks more trackers and third-party cookies.\n\nIt can\'t remove adverts served from a site\'s own domain, some embedded or video adverts, or tracking done by the site itself. It doesn\'t hide your activity from websites, your network or your internet provider. If a site breaks, turn ad blocking off for just that site from ⋮ → Ad blocking or the padlock.</string>
+    <string name="bb_exceptions_title" translatable="false">Sites with ad blocking off</string>
+    <string name="bb_exceptions_none" translatable="false">None. Turn it off for a site from ⋮ → Ad blocking.</string>
+    <string name="bb_exceptions_count" translatable="false">%1$s turned off</string>
+    <string name="bb_exceptions_explanation" translatable="false">Ads and trackers load normally on these sites and their subdomains.</string>
+    <string name="bb_exceptions_turn_on" translatable="false">Turn on</string>
+    <string name="bb_stats_title" translatable="false">Blocking statistics</string>
+    <string name="bb_stats_kept_here" translatable="false">Kept on this device · site names only, never full addresses · private tabs not counted</string>
+    <string name="bb_stats_total" translatable="false">%1$s requests blocked</string>
+    <string name="bb_stats_today_session" translatable="false">%1$s today · %2$s this session</string>
+    <string name="bb_stats_open_pages" translatable="false">Blocked by currently open pages</string>
+    <string name="bb_stats_open_pages_none" translatable="false">Nothing blocked by the pages open right now.</string>
+    <string name="bb_stats_nothing_yet" translatable="false">Nothing blocked yet.</string>
+    <string name="bb_stats_daily" translatable="false">Recent daily activity</string>
+    <string name="bb_stats_blocked_count" translatable="false">%1$s blocked</string>
+    <string name="bb_stats_note" translatable="false">Open-page counts start again when a page loads. The total, the daily counts and the most blocked domains include earlier pages. Ads, trackers and malware can\'t be told apart reliably with the combined blocklist.</string>
+    <string name="bb_stats_reset" translatable="false">Reset statistics</string>
+    <string name="bb_stats_reset_title" translatable="false">Reset blocking statistics?</string>
+    <string name="bb_stats_reset_text" translatable="false">The total, daily counts and most blocked domains are deleted. Blocking carries on as before.</string>
+    <string name="bb_site_blocked_summary" translatable="false">Requests to known ad, tracker and malware domains are stopped</string>
+    <string name="bb_site_ad_blocking" translatable="false">Ad blocking on this site</string>
+    <string name="bb_site_ad_blocking_on_summary" translatable="false">On. Tap to turn off if the site doesn\'t work; the page reloads.</string>
+    <string name="bb_site_ad_blocking_off_summary" translatable="false">Off for this site. Tap to turn back on; the page reloads.</string>
+    <string name="bb_site_ad_blocking_off_everywhere" translatable="false">Off on every site (Privacy and security). Tap to turn it back on.</string>
+    <plurals name="bb_site_blocked">
+        <item quantity="one">%1$s ad or tracker blocked on this page</item>
+        <item quantity="other">%1$s ads and trackers blocked on this page</item>
+    </plurals>
     <string name="bb_about_releases" translatable="false">Block Browser releases</string>
 </resources>

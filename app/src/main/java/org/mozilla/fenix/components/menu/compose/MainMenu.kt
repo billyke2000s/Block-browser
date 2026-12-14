@@ -178,8 +178,15 @@ fun MainMenu(
     moreSettingsSubmenu: @Composable () -> Unit,
     extensionSubmenu: @Composable () -> Unit,
     onDownloadVideoMenuClick: () -> Unit = {},
+    onRemoveElementsMenuClick: () -> Unit = {},
     isAdBlockingOn: Boolean = true,
     onAdBlockingMenuClick: () -> Unit = {},
+    isFullScreenOn: Boolean = false,
+    onFullScreenMenuClick: () -> Unit = {},
+    isDarkWebsitesOn: Boolean = false,
+    onDarkWebsitesMenuClick: () -> Unit = {},
+    onBlockingStatsMenuClick: () -> Unit = {},
+    onPrivacyMenuClick: () -> Unit = {},
 ) {
     MenuFrame(
         contentModifier =
@@ -304,8 +311,15 @@ fun MainMenu(
                 onSwitchToDesktopSiteMenuClick = onSwitchToDesktopSiteMenuClick,
                 onFindInPageMenuClick = onFindInPageMenuClick,
                 onDownloadVideoMenuClick = onDownloadVideoMenuClick,
+                onRemoveElementsMenuClick = onRemoveElementsMenuClick,
                 isAdBlockingOn = isAdBlockingOn,
                 onAdBlockingMenuClick = onAdBlockingMenuClick,
+                isFullScreenOn = isFullScreenOn,
+                onFullScreenMenuClick = onFullScreenMenuClick,
+                isDarkWebsitesOn = isDarkWebsitesOn,
+                onDarkWebsitesMenuClick = onDarkWebsitesMenuClick,
+                onBlockingStatsMenuClick = onBlockingStatsMenuClick,
+                onPrivacyMenuClick = onPrivacyMenuClick,
                 onMoreMenuClick = onMoreMenuClick,
                 extensionsMenuItemDescription = extensionsMenuItemDescription,
                 moreSettingsSubmenu = moreSettingsSubmenu,
@@ -388,8 +402,15 @@ private fun ToolsAndActionsMenuGroup(
     moreSettingsSubmenu: @Composable () -> Unit,
     extensionSubmenu: @Composable () -> Unit,
     onDownloadVideoMenuClick: () -> Unit = {},
+    onRemoveElementsMenuClick: () -> Unit = {},
     isAdBlockingOn: Boolean = true,
     onAdBlockingMenuClick: () -> Unit = {},
+    isFullScreenOn: Boolean = false,
+    onFullScreenMenuClick: () -> Unit = {},
+    isDarkWebsitesOn: Boolean = false,
+    onDarkWebsitesMenuClick: () -> Unit = {},
+    onBlockingStatsMenuClick: () -> Unit = {},
+    onPrivacyMenuClick: () -> Unit = {},
 ) {
     MenuGroup {
         val labelId = R.string.browser_menu_desktop_site
@@ -432,6 +453,13 @@ private fun ToolsAndActionsMenuGroup(
             onClick = onDownloadVideoMenuClick,
         )
 
+        // Block Browser: tap pop-ups and overlays that cover the page to hide them.
+        MenuItem(
+            label = stringResource(id = R.string.bb_menu_remove_elements),
+            beforeIconPainter = painterResource(id = iconsR.drawable.mozac_ic_delete_24),
+            onClick = onRemoveElementsMenuClick,
+        )
+
         // Block Browser: turn its ad blocker off or on for the current site.
         val adBlockingState = if (isAdBlockingOn) MenuItemState.ACTIVE else MenuItemState.ENABLED
         val adBlockingBadge =
@@ -446,6 +474,46 @@ private fun ToolsAndActionsMenuGroup(
             Badge(
                 badgeText = adBlockingBadge,
                 state = adBlockingState,
+            )
+        }
+
+        // Block Browser: the rest of the old Block Browser's menu.
+        MenuItem(
+            label = stringResource(id = R.string.bb_menu_blocking_stats),
+            beforeIconPainter = painterResource(id = iconsR.drawable.mozac_ic_arrow_trending_24),
+            onClick = onBlockingStatsMenuClick,
+        )
+
+        MenuItem(
+            label = stringResource(id = R.string.bb_privacy_title),
+            beforeIconPainter = painterResource(id = iconsR.drawable.mozac_ic_lock_24),
+            onClick = onPrivacyMenuClick,
+        )
+
+        MenuItem(
+            label =
+                stringResource(
+                    id = if (isFullScreenOn) R.string.bb_exit_full_screen else R.string.bb_menu_full_screen,
+                ),
+            beforeIconPainter = painterResource(id = R.drawable.bb_ic_fullscreen_24),
+            onClick = onFullScreenMenuClick,
+        )
+
+        val darkState = if (isDarkWebsitesOn) MenuItemState.ACTIVE else MenuItemState.ENABLED
+        val darkBadge =
+            stringResource(
+                id = if (isDarkWebsitesOn) R.string.bb_menu_ad_blocking_on else R.string.bb_menu_ad_blocking_off,
+            )
+        MenuItem(
+            label = stringResource(id = R.string.bb_menu_dark_websites),
+            stateDescription = darkBadge,
+            beforeIconPainter = painterResource(id = iconsR.drawable.mozac_ic_night_mode_24),
+            state = darkState,
+            onClick = onDarkWebsitesMenuClick,
+        ) {
+            Badge(
+                badgeText = darkBadge,
+                state = darkState,
             )
         }
 

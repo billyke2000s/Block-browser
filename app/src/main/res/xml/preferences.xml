@@ -140,6 +140,13 @@
             app:isPreferenceVisible="false"
             android:title="@string/preference_doh_title" />
 
+        <!-- Block Browser: its ad blocker, tracking-link removal and statistics (BlockingScreensFragment). -->
+        <androidx.preference.Preference
+            android:key="bb_privacy_and_security"
+            app:iconSpaceReserved="false"
+            android:summary="@string/bb_settings_privacy_summary"
+            android:title="@string/bb_settings_privacy_title" />
+
         <androidx.preference.Preference
             android:key="@string/pref_key_tracking_protection_settings"
             app:iconSpaceReserved="false"

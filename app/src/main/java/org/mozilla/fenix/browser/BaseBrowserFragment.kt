@@ -40,6 +40,7 @@ import androidx.core.view.OnApplyWindowInsetsListener
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.fragment.findNavController
 import androidx.preference.PreferenceManager
@@ -48,6 +49,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar.LENGTH_LONG
 import java.lang.ref.WeakReference
 import kotlin.coroutines.cancellation.CancellationException
+import io.github.billyke2000s.blockbrowser.browsing.BrowsingFullScreen
 import io.github.billyke2000s.blockbrowser.media.MediaFinder
 import io.github.billyke2000s.blockbrowser.media.VideoDownloadFlow
 import kotlinx.coroutines.CoroutineDispatcher
@@ -442,6 +444,14 @@ abstract class BaseBrowserFragment :
         val profilerStartTime = requireComponents.core.engine.profiler?.getProfilerTime()
 
         initializeUI(view)
+
+        // Block Browser: full screen browsing from the menu, applied while this screen is showing.
+        binding.bbExitFullScreen.setOnClickListener { bbOnExitControlClicked() }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+                BrowsingFullScreen.isOn.collect { bbApplyBrowsingFullScreen(it) }
+            }
+        }
 
         appLinksFeature.set(
             feature =
@@ -2121,6 +2131,8 @@ abstract class BaseBrowserFragment :
     override fun onPause() {
         super.onPause()
         view?.hideKeyboard()
+        // Block Browser: give other screens their bars back; applied again when this screen resumes.
+        if (_binding != null) bbApplyBrowsingFullScreen(false)
     }
 
     override fun onStart() {
@@ -2148,6 +2160,7 @@ abstract class BaseBrowserFragment :
     override fun onBackPressed(): Boolean {
         return findInPageIntegration.onBackPressed() ||
             fullScreenFeature.onBackPressed() ||
+            bbExitFullScreenOnBack() ||
             promptsFeature.onBackPressed() ||
             sessionFeature.onBackPressed() ||
             lastTabFeature.onBackPressed()
@@ -2328,6 +2341,7 @@ abstract class BaseBrowserFragment :
     internal fun fullScreenChanged(inFullScreen: Boolean) {
         val activity = activity ?: return
         binding.fullscreenVideoControls.isVisible = inFullScreen
+        binding.bbExitFullScreen.isVisible = !inFullScreen && bbFullScreenApplied
         binding.fullscreenVideoAspect.setOnClickListener {
             val tab = getCurrentTab() ?: return@setOnClickListener
             val modes = listOf("fit", "fill", "zoom", "wide", "classic")
@@ -2371,6 +2385,15 @@ abstract class BaseBrowserFragment :
             expandBrowserView()
 
             MediaState.fullscreen.record(NoExtras())
+        } else if (bbFullScreenApplied) {
+            // Block Browser: a video left full screen while full screen browsing is on: keep the bars hidden.
+            activity.enterImmersiveMode(
+                setOnApplyWindowInsetsListener = { key: String, listener: OnApplyWindowInsetsListener ->
+                    binding.engineView.addWindowInsetsListener(key, listener)
+                }
+            )
+            (view as? SwipeGestureLayout)?.isSwipeEnabled = false
+            expandBrowserView()
         } else {
             activity.exitImmersiveMode(
                 unregisterOnApplyWindowInsetsListener = binding.engineView::removeWindowInsetsListener
@@ -2387,6 +2410,58 @@ abstract class BaseBrowserFragment :
         }
 
         binding.swipeRefresh.isEnabled = shouldPullToRefreshBeEnabled(inFullScreen)
+    }
+
+    // Block Browser: full screen browsing (see BrowsingFullScreen).
+    private var bbFullScreenApplied = false
+    private val bbFadeExitControl = Runnable {
+        _binding?.bbExitFullScreen?.animate()?.alpha(0f)?.setDuration(BB_FADE_MS)?.start()
+    }
+
+    private fun bbApplyBrowsingFullScreen(on: Boolean) {
+        val activity = activity ?: return
+        if (on == bbFullScreenApplied) return
+        bbFullScreenApplied = on
+        val control = binding.bbExitFullScreen
+        control.removeCallbacks(bbFadeExitControl)
+        val videoFullScreen = fullScreenFeature.get()?.isFullScreen == true
+        if (on) {
+            control.animate().cancel()
+            control.alpha = 1f
+            control.isVisible = !videoFullScreen
+            control.postDelayed(bbFadeExitControl, BB_SHOW_MS)
+            if (videoFullScreen) return
+            findInPageIntegration.onBackPressed()
+            activity.enterImmersiveMode(
+                setOnApplyWindowInsetsListener = { key: String, listener: OnApplyWindowInsetsListener ->
+                    binding.engineView.addWindowInsetsListener(key, listener)
+                }
+            )
+            (view as? SwipeGestureLayout)?.isSwipeEnabled = false
+            expandBrowserView()
+        } else {
+            control.isVisible = false
+            // With a video in full screen, the video's own exit restores the bars.
+            if (!videoFullScreen) fullScreenChanged(false)
+        }
+    }
+
+    private fun bbOnExitControlClicked() {
+        val control = binding.bbExitFullScreen
+        control.removeCallbacks(bbFadeExitControl)
+        if (control.alpha < 0.5f) {
+            // Faded out: the first tap shows it again.
+            control.animate().alpha(1f).setDuration(BB_FADE_MS).start()
+            control.postDelayed(bbFadeExitControl, BB_SHOW_MS)
+        } else {
+            BrowsingFullScreen.set(false)
+        }
+    }
+
+    private fun bbExitFullScreenOnBack(): Boolean {
+        if (!BrowsingFullScreen.isOn.value) return false
+        BrowsingFullScreen.set(false)
+        return true
     }
 
     @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
@@ -2525,6 +2600,8 @@ abstract class BaseBrowserFragment :
         private const val REQUEST_CODE_PROMPT_PERMISSIONS = 2
         private const val REQUEST_CODE_APP_PERMISSIONS = 3
         private const val LAST_SAVED_GENERATED_PASSWORD = "last_saved_generated_password"
+        private const val BB_SHOW_MS = 3000L
+        private const val BB_FADE_MS = 300L
     }
 
     override fun onAccessibilityStateChanged(enabled: Boolean) {
@@ -2536,7 +2613,10 @@ abstract class BaseBrowserFragment :
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
 
-        if (findInPageIntegration.get()?.isFeatureActive != true && fullScreenFeature.get()?.isFullScreen != true) {
+        if (findInPageIntegration.get()?.isFeatureActive != true &&
+            fullScreenFeature.get()?.isFullScreen != true &&
+            !bbFullScreenApplied
+        ) {
             _browserToolbar?.let {
                 onUpdateToolbarForConfigurationChange(it)
             }

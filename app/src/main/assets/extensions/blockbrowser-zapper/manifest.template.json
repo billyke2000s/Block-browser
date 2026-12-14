@@ -1,0 +1,25 @@
+{
+  "manifest_version": 2,
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "zapper@blockbrowser.billyke2000s.github.io"
+    }
+  },
+  "name": "Block Browser page tools",
+  "version": "${version}",
+  "description": "Block Browser's Remove elements (hide pop-ups and overlays that cover a page) and Dark websites.",
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["dark.js", "content.js"],
+      "run_at": "document_start",
+      "all_frames": false
+    }
+  ],
+  "permissions": [
+    "geckoViewAddons",
+    "storage",
+    "nativeMessaging",
+    "nativeMessagingFromContent"
+  ]
+}

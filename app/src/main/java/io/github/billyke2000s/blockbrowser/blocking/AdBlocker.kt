@@ -13,23 +13,42 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import mozilla.components.browser.state.store.BrowserStore
 import mozilla.components.concept.engine.Engine
+import mozilla.components.concept.engine.EngineSession
 import mozilla.components.concept.engine.webextension.MessageHandler
 import mozilla.components.concept.engine.webextension.Port
+import mozilla.components.concept.engine.webextension.WebExtension
 import mozilla.components.lib.state.ext.flowScoped
 import mozilla.components.support.base.log.logger.Logger
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Block Browser's own ad blocker: a built-in extension (assets/extensions/blockbrowser-blocker) cancels requests to
  * the ~215,000 domains in its blocklist. This object installs it, keeps the list of sites the user turned blocking
- * off for (and sends it to the extension), and keeps the blocking statistics shown on the home page.
+ * off for (and sends it to the extension), and keeps the blocking statistics shown on the home page and the Blocking
+ * statistics screen. It also owns two switches from the Privacy and security screen: ad blocking everywhere, and
+ * removing tracking codes from links (Gecko's query parameter stripping, with Block Browser's own list).
  */
 object AdBlocker {
     private const val EXTENSION_ID = "blocker@blockbrowser.billyke2000s.github.io"
     private const val EXTENSION_URL = "resource://android/assets/extensions/blockbrowser-blocker/"
     private const val MESSAGE_ID = "blockbrowserBlocker"
+    private const val PAGE_MESSAGE_ID = "blockbrowserBlockerPage"
+    private const val KEY_ENABLED = "enabled"
+    private const val KEY_STRIP_LINKS = "strip_tracking_links"
+
+    /** Tracking codes removed from page addresses when "Remove tracking from links" is on. */
+    private val TRACKING_PARAMETERS =
+        listOf(
+            "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "utm_id", "utm_name",
+            "utm_cid", "utm_reader", "utm_referrer", "utm_social", "utm_social-type",
+            "fbclid", "gclid", "gclsrc", "dclid", "gbraid", "wbraid", "msclkid", "yclid", "twclid", "ttclid",
+            "igshid", "igsh", "li_fat_id", "mc_eid", "mc_cid", "_hsenc", "_hsmi", "hsCtaTracking", "mkt_tok",
+            "oly_anon_id", "oly_enc_id", "vero_id", "vero_conv", "__s", "rb_clickid", "s_cid", "ml_subscriber",
+            "ml_subscriber_hash", "srsltid", "epik", "pk_campaign", "pk_kwd", "piwik_campaign", "piwik_kwd",
+        ).joinToString(",")
     private const val PREFS = "blockbrowser_blocking"
     private const val KEY_ALLOWED = "allowed_sites"
     private const val KEY_TOTAL = "total"
@@ -51,7 +70,14 @@ object AdBlocker {
         /** Most blocked domains, most first (normal tabs only). */
         val topDomains: List<Pair<String, Long>> = emptyList(),
         val listSize: Int = DEFAULT_LIST_SIZE,
+        /** Up to [TOP_LISTED] most blocked domains, for the Blocking statistics screen. */
+        val moreDomains: List<Pair<String, Long>> = emptyList(),
+        /** Days with something blocked, newest first (kept for [KEEP_DAYS] days). */
+        val activeDays: List<Pair<LocalDate, Long>> = emptyList(),
     )
+
+    /** How many requests the page shown in a tab had blocked. Kept in memory only, private tabs included. */
+    data class PageCount(val url: String, val count: Long)
 
     private lateinit var prefs: SharedPreferences
     private var port: Port? = null
@@ -66,10 +92,35 @@ object AdBlocker {
     private val _stats = MutableStateFlow(Stats())
     val stats: StateFlow<Stats> = _stats.asStateFlow()
 
+    private val pageCounts = ConcurrentHashMap<String, PageCount>()
+    private val _pages = MutableStateFlow<Map<String, PageCount>>(emptyMap())
+
+    /** Tab id -> what its current page had blocked. */
+    val pages: StateFlow<Map<String, PageCount>> = _pages.asStateFlow()
+
+    private val _enabled = MutableStateFlow(true)
+
+    /** Whether ad blocking is on at all (the Privacy and security switch). */
+    val enabled: StateFlow<Boolean> = _enabled.asStateFlow()
+
+    private val _allowedSites = MutableStateFlow<List<String>>(emptyList())
+
+    /** Sites the user turned ad blocking off for, sorted. */
+    val allowedSites: StateFlow<List<String>> = _allowedSites.asStateFlow()
+
+    private val _stripLinks = MutableStateFlow(true)
+
+    /** Whether tracking codes are removed from links. */
+    val stripTrackingLinks: StateFlow<Boolean> = _stripLinks.asStateFlow()
+
+    private var engine: Engine? = null
+
     /** Installs the blocker. Call once at startup, on the main thread. */
     fun install(context: Context, engine: Engine, store: BrowserStore) {
         prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        this.engine = engine
         load()
+        applyLinkStripping()
         store.flowScoped(dispatcher = Dispatchers.Main) { flow ->
             flow.collect { state ->
                 hasPrivateTabs = state.tabs.any { it.content.private } || state.customTabs.any { it.content.private }
@@ -91,13 +142,18 @@ object AdBlocker {
                     )
                 }
                 extension.registerBackgroundMessageHandler(MESSAGE_ID, Handler)
+                store.flowScoped(dispatcher = Dispatchers.Main) { flow -> registerPageHandlers(flow, extension) }
             },
             onError = { e -> logger.error("Could not install the ad blocker", e) },
         )
     }
 
-    /** Whether ads are blocked on [host] (false when the user turned blocking off for it or a parent domain). */
+    /**
+     * Whether ads are blocked on [host]: false when ad blocking is off everywhere, or the user turned it off for the
+     * host or a parent domain.
+     */
     fun isBlockingOn(host: String?, private: Boolean = false): Boolean {
+        if (!_enabled.value) return false
         if (host.isNullOrEmpty()) return true
         var h = host.lowercase()
         if (private) {
@@ -114,8 +170,12 @@ object AdBlocker {
         return true
     }
 
-    /** Turns ad blocking on or off for [host]. Turning it on also clears any parent domain's exception. */
+    /**
+     * Turns ad blocking on or off for [host]. Turning it on also clears any parent domain's exception, and turns ad
+     * blocking back on everywhere if it was off.
+     */
     fun setBlockingOn(host: String, on: Boolean, private: Boolean = false) {
+        if (on && !_enabled.value) setEnabled(true)
         val h = host.lowercase()
         if (private) {
             if (hasPrivateTabs) {
@@ -135,6 +195,84 @@ object AdBlocker {
         }
         saveAllowed()
         sendAllowed()
+    }
+
+    /** Turns ad blocking on or off everywhere. Sites turned off one by one stay off. */
+    fun setEnabled(on: Boolean) {
+        _enabled.value = on
+        prefs.edit { putBoolean(KEY_ENABLED, on) }
+        sendAllowed()
+    }
+
+    /** Turns ad blocking back on for a site in the list of exceptions (and its subdomains' entries). */
+    fun removeException(host: String) {
+        val h = host.lowercase()
+        allowed.removeAll { it == h || it.endsWith(".$h") }
+        saveAllowed()
+        sendAllowed()
+    }
+
+    /** Turns removing tracking codes from links on or off. Applies to the next page loaded. */
+    fun setStripTrackingLinks(on: Boolean) {
+        _stripLinks.value = on
+        prefs.edit { putBoolean(KEY_STRIP_LINKS, on) }
+        applyLinkStripping()
+    }
+
+    /** What the page currently shown in [tabId] had blocked, or null if nothing was reported for [currentUrl]. */
+    fun blockedOnPage(tabId: String, currentUrl: String?): Long? {
+        val page = pageCounts[tabId] ?: return null
+        if (currentUrl != null && page.url.substringBefore('#') != currentUrl.substringBefore('#')) return null
+        return page.count
+    }
+
+    /** Clears the totals, the daily counts and the most blocked domains. */
+    fun resetStatistics() {
+        total = 0
+        session = 0
+        days.clear()
+        domains.clear()
+        save()
+        publish()
+    }
+
+    private fun applyLinkStripping() {
+        val settings = engine?.settings ?: return
+        val on = _stripLinks.value
+        try {
+            settings.queryParameterStrippingStripList = if (on) TRACKING_PARAMETERS else ""
+            settings.queryParameterStripping = on
+            settings.queryParameterStrippingPrivateBrowsing = on
+        } catch (e: mozilla.components.concept.engine.UnsupportedSettingException) {
+            logger.warn("This engine can't remove tracking codes from links", e)
+        }
+    }
+
+    private suspend fun registerPageHandlers(
+        flow: kotlinx.coroutines.flow.Flow<mozilla.components.browser.state.state.BrowserState>,
+        extension: WebExtension,
+    ) {
+        flow.collect { state ->
+            val tabs = (state.tabs + state.customTabs).associateBy { it.id }
+            if (pageCounts.keys.retainAll(tabs.keys)) _pages.value = HashMap(pageCounts)
+            for (tab in tabs.values) {
+                val session = tab.engineState.engineSession ?: continue
+                if (!extension.hasContentMessageHandler(session, PAGE_MESSAGE_ID)) {
+                    extension.registerContentMessageHandler(session, PAGE_MESSAGE_ID, PageHandler(tab.id, session))
+                }
+            }
+        }
+    }
+
+    private class PageHandler(private val tabId: String, private val session: EngineSession) : MessageHandler {
+        override fun onMessage(message: Any, source: EngineSession?): Any? {
+            if (source !== session) return null
+            val json = message as? JSONObject ?: return null
+            if (json.optString("type") != "page") return null
+            pageCounts[tabId] = PageCount(json.optString("page"), json.optLong("count", 0))
+            _pages.value = HashMap(pageCounts)
+            return null
+        }
     }
 
     private object Handler : MessageHandler {
@@ -205,16 +343,21 @@ object AdBlocker {
                 lastSevenDays = (6L downTo 0L).map { today.minusDays(it) }.map { it to (days[it] ?: 0) },
                 topDomains = domains.entries.sortedByDescending { it.value }.take(TOP_SHOWN).map { it.key to it.value },
                 listSize = listSize,
+                moreDomains =
+                    domains.entries.sortedByDescending { it.value }.take(TOP_LISTED).map { it.key to it.value },
+                activeDays = days.entries.filter { it.value > 0 }.sortedByDescending { it.key }.map { it.key to it.value },
             )
     }
 
     private const val TOP_SHOWN = 5
+    private const val TOP_LISTED = 10
 
     private fun sendAllowed() {
         val p = port ?: return
         try {
             p.postMessage(
                 JSONObject().put("type", "allowed")
+                    .put("enabled", _enabled.value)
                     .put("hosts", JSONArray(allowed.toList()))
                     .put("privateOverrides", JSONObject(privateOverrides)),
             )
@@ -226,6 +369,9 @@ object AdBlocker {
     private fun load() {
         allowed.clear()
         allowed.addAll(prefs.getStringSet(KEY_ALLOWED, emptySet()).orEmpty())
+        _allowedSites.value = allowed.sorted()
+        _enabled.value = prefs.getBoolean(KEY_ENABLED, true)
+        _stripLinks.value = prefs.getBoolean(KEY_STRIP_LINKS, true)
         total = prefs.getLong(KEY_TOTAL, 0)
         listSize = prefs.getInt(KEY_LIST_SIZE, DEFAULT_LIST_SIZE)
         days.clear()
@@ -255,5 +401,6 @@ object AdBlocker {
 
     private fun saveAllowed() {
         prefs.edit { putStringSet(KEY_ALLOWED, allowed.toSet()) }
+        _allowedSites.value = allowed.sorted()
     }
 }

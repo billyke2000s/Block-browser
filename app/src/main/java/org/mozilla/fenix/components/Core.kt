@@ -439,6 +439,9 @@ class Core(
                 // Block Browser: its own ad blocker.
                 io.github.billyke2000s.blockbrowser.blocking.AdBlocker.install(context, engine, this)
 
+                // Block Browser: "Remove elements" for pop-ups and overlays that cover a page, and "Dark websites".
+                io.github.billyke2000s.blockbrowser.zapper.ElementZapper.install(context, engine, this)
+
                 applicationScope.launch {
                     val providerList = serpTelemetryRepository.updateProviderList()
                     // Install the "ads" WebExtension to get the links in an partner page.

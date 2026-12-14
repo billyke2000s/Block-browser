@@ -15,6 +15,12 @@ Block Browser is not made, endorsed or supported by Mozilla or the Iceraven main
 | **Home page like the old Block Browser**: logo, search box in the middle, shortcuts, ads and trackers blocked today / this session / all time, a 7-day chart and the most blocked domains (private tabs do not populate the dashboard). Address bar at the top, no Firefox stories | `blocking/BlockStatsSection.kt`, `home/ui/Homepage.kt`, `Settings.kt` |
 | Enhanced Tracking Protection is **Strict** by default (Iceraven/Firefox: Standard) | `Settings.kt`, `tracking_protection_preferences.xml` |
 | **Download video** in the menu (under Find in page): saves a video the page played. Plain files go to the normal download manager; HLS (`.m3u8`) and DASH (`.mpd`) streams are downloaded in the background with a progress notification and saved to Downloads as MP4 (or WebM for VP9 video), without re-encoding | `app/src/main/java/io/github/billyke2000s/blockbrowser/media/`, `app/src/main/assets/extensions/blockbrowser-media/` |
+| **Remove elements** in the menu: tap a pop-up, sign-up wall, cookie banner or dark backdrop that covers a page to hide it, or let **Clear overlays** find full-screen overlays and blur by itself. Scrolling is unlocked when a pop-up had disabled it. **Undo** puts things back; everything returns when the page is reloaded | `app/src/main/java/io/github/billyke2000s/blockbrowser/zapper/`, `app/src/main/assets/extensions/blockbrowser-zapper/` |
+| **Privacy and security** (⋮ menu, or Settings → Block Browser privacy and security): ad blocking on or off everywhere, **Remove tracking from links** (strips `utm_*`, `fbclid`, `gclid` and similar from page addresses, on by default), sites with ad blocking turned off, and links to Firefox's tracking protection and Clear browsing data | `blocking/BlockingScreens.kt`, `blocking/AdBlocker.kt` |
+| **Blocking statistics** (⋮ menu): total, today and this session, a doughnut of what the open pages blocked, the 10 most blocked domains, daily counts for 30 days, and Reset statistics | `blocking/BlockingScreens.kt` |
+| **Site information** (tap the padlock): how many ads and trackers were blocked on this page, and the per-site ad-blocking switch (the page reloads) | `blocking/SiteAdBlockingGroup.kt`, `settings/trustpanel/` |
+| **Full screen** (⋮ menu): hides the toolbar and system bars while you browse, across pages and tabs. A floating **Exit full screen** control fades after three seconds; tap where it was to show it, then tap to leave. Back also leaves | `browsing/BrowsingFullScreen.kt`, `BaseBrowserFragment.kt` |
+| **Dark websites** (⋮ menu): shows pages without their own dark design dark, with pictures and video kept in their normal colours. Pages that are already dark are left alone | `assets/extensions/blockbrowser-zapper/dark.js` |
 | CI builds on every push, signs with the project key and publishes a release | `.github/workflows/build.yml`, `automation/blockbrowser/sign-apks.sh` |
 
 ### Moving bookmarks from the WebView app
@@ -45,6 +51,12 @@ javac -d out -cp lib/junit-4.13.2.jar $M/HlsPlaylist.java $M/DashManifest.java $
 java -cp out:lib/junit-4.13.2.jar:lib/hamcrest-core-1.3.jar org.junit.runner.JUnitCore \
   io.github.billyke2000s.blockbrowser.media.HlsPlaylistTest io.github.billyke2000s.blockbrowser.media.DashManifestTest io.github.billyke2000s.blockbrowser.media.StreamDownloadTest
 ```
+
+### Removing elements
+
+**⋮ → Remove elements** shows a toolbar over the page. Tap whatever is in the way; it is outlined in red. If only part of it was picked (a line of text inside a pop-up), tap **Bigger** until the whole thing is outlined (**Smaller** steps back), then **Remove**. **Clear overlays** hides anything fixed on screen that covers about a third of it or more, and removes blur over the text. **⇅** moves the toolbar to the other end of the screen so things under it can be tapped.
+
+Elements are hidden, not deleted, so **Undo** works and the site's own scripts don't break. Nothing is remembered: reloading the page brings everything back. The picker works on the top-level page; an overlay drawn inside an embedded frame is removed by picking the whole frame. A site that checks the page and rebuilds its wall, or that only sends part of an article to the browser, can't be got around this way.
 
 ## Install
 

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+<!-- Block Browser: "Full screen" menu item. Four corner brackets. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@color/mozac_ui_icons_fill"
+        android:pathData="M3,3h7v1.5H4.5V10H3V3zM14,3h7v7h-1.5V4.5H14V3zM3,14h1.5v5.5H10V21H3v-7zM19.5,14H21v7h-7v-1.5h5.5V14z" />
+</vector>

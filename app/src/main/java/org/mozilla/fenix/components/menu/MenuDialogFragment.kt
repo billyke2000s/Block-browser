@@ -592,6 +592,47 @@ class MenuDialogFragment : BottomSheetDialogFragment() {
                                     dismissAllowingStateLoss()
                                     io.github.billyke2000s.blockbrowser.media.VideoDownloadFlow.start(hostActivity)
                                 },
+                                isFullScreenOn =
+                                    io.github.billyke2000s.blockbrowser.browsing.BrowsingFullScreen.isOn.value,
+                                onFullScreenMenuClick = {
+                                    // Block Browser: the browser screen applies it (BaseBrowserFragment).
+                                    io.github.billyke2000s.blockbrowser.browsing.BrowsingFullScreen.toggle()
+                                    dismissAllowingStateLoss()
+                                },
+                                isDarkWebsitesOn =
+                                    io.github.billyke2000s.blockbrowser.zapper.ElementZapper.darkWebsites.value,
+                                onDarkWebsitesMenuClick = {
+                                    val bbZapper = io.github.billyke2000s.blockbrowser.zapper.ElementZapper
+                                    bbZapper.setDarkWebsites(!bbZapper.darkWebsites.value)
+                                    dismissAllowingStateLoss()
+                                },
+                                onBlockingStatsMenuClick = {
+                                    val hostActivity = requireActivity()
+                                    dismissAllowingStateLoss()
+                                    io.github.billyke2000s.blockbrowser.blocking.BlockingScreensFragment.show(
+                                        hostActivity,
+                                        io.github.billyke2000s.blockbrowser.blocking.BlockingScreensFragment.Screen.STATS,
+                                    )
+                                },
+                                onPrivacyMenuClick = {
+                                    val hostActivity = requireActivity()
+                                    dismissAllowingStateLoss()
+                                    io.github.billyke2000s.blockbrowser.blocking.BlockingScreensFragment.show(hostActivity)
+                                },
+                                onRemoveElementsMenuClick = {
+                                    // Block Browser: show the element picker over the current page.
+                                    val bbTabId = selectedTab?.id
+                                    val bbStarted = bbTabId != null &&
+                                        io.github.billyke2000s.blockbrowser.zapper.ElementZapper.start(bbTabId)
+                                    if (!bbStarted) {
+                                        android.widget.Toast.makeText(
+                                            requireContext().applicationContext,
+                                            R.string.bb_remove_elements_unavailable,
+                                            android.widget.Toast.LENGTH_LONG,
+                                        ).show()
+                                    }
+                                    dismissAllowingStateLoss()
+                                },
                                 isAdBlockingOn =
                                     io.github.billyke2000s.blockbrowser.blocking.AdBlocker.isBlockingOn(
                                         selectedTab?.content?.url?.toUri()?.host,
