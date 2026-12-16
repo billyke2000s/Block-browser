@@ -191,19 +191,20 @@ internal class HomeToolbarComposable(
 
     @Composable
     private fun ColumnScope.AddressBar(wallpaperTextColor: Color?) {
-        val isAddressBarVisible = remember { addressBarVisibility }
+        val isSearchActive = appStore.observeAsComposableState { it.searchState.isSearchActive }.value
+        val showAddressBar = addressBarVisibility.value || isSearchActive
         val hasBottomStrip = remember {
             settings.shouldUseBottomToolbar &&
                 (settings.shouldShowTabStripAtBottom || settings.shouldShowTabGroupsStrip)
         }
 
         Box {
-            if (settings.enableHomepageSearchBar) {
+            if (!showAddressBar) {
                 BrowserSimpleToolbar(toolbarStore, appStore)
             }
 
             this@AddressBar.AnimatedVisibility(
-                visible = isAddressBarVisible.value || appStore.state.searchState.isSearchActive,
+                visible = showAddressBar,
                 enter =
                     fadeIn(
                         animationSpec =

@@ -4,12 +4,16 @@
 
 package org.mozilla.fenix.ui
 
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.AndroidComposeTestRule as AndroidComposeTestRuleV2
 import org.junit.Rule
 import org.junit.Test
+import org.mozilla.fenix.R
 import org.mozilla.fenix.customannotations.Converted
 import org.mozilla.fenix.customannotations.SmokeTest
 import org.mozilla.fenix.helpers.AppAndSystemHelper.isDefaultPinnedShortcutsOnHomepage
+import org.mozilla.fenix.helpers.DataGenerationHelper.getStringResource
 import org.mozilla.fenix.helpers.FenixTestRule
 import org.mozilla.fenix.helpers.HomeActivityIntentTestRule
 import org.mozilla.fenix.helpers.RetryTestRule
@@ -60,6 +64,12 @@ class HomeScreenTest {
             verifyHomeMenuButton()
             verifyTabCounter("0")
         }
+
+        composeTestRule
+            .onNode(
+                hasText(getStringResource(R.string.search_hint)) or hasText(getStringResource(R.string.search_hint_short))
+            )
+            .assertIsDisplayed()
     }
 
     // TestRail link: https://mozilla.testrail.io/index.php?/cases/view/244199
