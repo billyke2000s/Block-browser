@@ -13,30 +13,43 @@
 const NATIVE_APP = "blockbrowserMedia";
 
 const isTopFrame = window === window.top;
-let lastItems = [];
-let aspectPort;
+let playerPort;
+let activeVideo;
+let playerId;
+let reportedSource;
 let aspectMode;
 let adjustedVideo;
 let savedStyles = [];
-const aspectProperties = [
-  "position", "left", "top", "width", "height", "max-width", "max-height",
-  "transform", "object-fit", "object-position",
-];
+let fullscreenRoot;
+let refreshQueued = false;
+const fullscreenObserver = new MutationObserver(queueFullscreenRefresh);
 
-// A fullscreen container may include a preview or an advert alongside the player.
-// Only use a single unambiguous video, including players in accessible iframes.
-function fullscreenVideo(element) {
-  if (!element) return null;
-  if (element.localName === "video") return element;
+function collectVideos(root, videos) {
+  if (root.localName === "video") videos.push(root);
+  if (root.shadowRoot) collectVideos(root.shadowRoot, videos);
+  for (const child of root.children) collectVideos(child, videos);
+}
 
-  const frame = element.localName === "iframe" ? element.contentDocument : null;
-  if (frame) {
-    return fullscreenVideo(frame.fullscreenElement || frame.documentElement);
+function fullscreenVideo(root) {
+  if (!root) return null;
+  if (root.localName === "video") return root;
+  if (root.shadowRoot?.fullscreenElement) return fullscreenVideo(root.shadowRoot.fullscreenElement);
+  if (root.localName === "iframe") {
+    // A frame that entered fullscreen itself will report its own player.
+    const frame = root.contentDocument;
+    return frame && !frame.fullscreenElement ? fullscreenVideo(frame.documentElement) : null;
   }
 
-  const videos = element.querySelectorAll("video");
-  if (videos.length !== 1 || element.querySelector("iframe")) return null;
-  return videos[0];
+  const videos = [];
+  collectVideos(root, videos);
+  const visible = videos.filter(video => {
+    const rect = video.getBoundingClientRect();
+    const style = video.ownerDocument.defaultView.getComputedStyle(video);
+    return rect.width > 0 && rect.height > 0 && style.visibility === "visible";
+  });
+  if (visible.length === 1) return visible[0];
+  const playing = visible.filter(video => !video.paused && !video.ended && video.videoWidth > 0);
+  return playing.length === 1 ? playing[0] : null;
 }
 
 function restoreAspect() {
@@ -51,73 +64,120 @@ function restoreAspect() {
 
 function applyAspect() {
   restoreAspect();
-  const video = fullscreenVideo(document.fullscreenElement);
-  if (!video || !aspectMode || !innerWidth || !innerHeight) return;
+  const video = activeVideo;
+  if (!video || !aspectMode) return;
+  const { innerWidth, innerHeight } = video.ownerDocument.defaultView;
+  if (!innerWidth || !innerHeight) return;
 
   const ratio = aspectMode === "wide" ? 16 / 9 : aspectMode === "classic" ? 4 / 3 : innerWidth / innerHeight;
   const width = Math.min(innerWidth, innerHeight * ratio);
   const fit = aspectMode === "zoom" ? "cover" : aspectMode === "fit" ? "contain" : "fill";
-  const values = [
-    "fixed", "50%", "50%", width + "px", width / ratio + "px", "none", "none",
-    "translate(-50%, -50%)", fit, "center",
-  ];
+  const values = { "object-fit": fit, "object-position": "center" };
+  const height = width / ratio;
+  if (video.matches(":fullscreen")) {
+    // Gecko pins the fullscreen element to the viewport with its user-agent stylesheet.
+    values.scale = `${width / innerWidth} ${height / innerHeight}`;
+    values["transform-origin"] = "center";
+  } else {
+    Object.assign(values, {
+      position: "fixed", left: "50%", top: "50%", width: width + "px", height: height + "px",
+      "max-width": "none", "max-height": "none", transform: "translate(-50%, -50%)",
+    });
+  }
   adjustedVideo = video;
-  savedStyles = aspectProperties.map(property => [
+  savedStyles = Object.keys(values).map(property => [
     property, video.style.getPropertyValue(property), video.style.getPropertyPriority(property),
   ]);
-  aspectProperties.forEach((property, index) => video.style.setProperty(property, values[index], "important"));
+  for (const [property, value] of Object.entries(values)) {
+    video.style.setProperty(property, value, "important");
+  }
+}
+
+function connectPlayer() {
+  try {
+    const port = browser.runtime.connectNative(NATIVE_APP);
+    playerPort = port;
+    playerId = undefined;
+    reportedSource = undefined;
+    port.onMessage.addListener(message => {
+      if (port !== playerPort) return;
+      if (message?.type === "identify") {
+        playerId = message.id;
+        reportSource();
+      } else if (message?.type === "aspect" &&
+          ["fit", "fill", "zoom", "wide", "classic"].includes(message.mode)) {
+        aspectMode = message.mode;
+        applyAspect();
+      }
+    });
+    port.onDisconnect.addListener(() => {
+      if (playerPort === port) playerPort = null;
+    });
+  } catch (_) {
+    // The browser may still be attaching the extension to this tab.
+  }
 }
 
 function updateFullscreen() {
-  const element = document.fullscreenElement;
-  // The frame that owns the player handles aspect changes itself.
-  if (fullscreenVideo(element) && element.localName !== "iframe") {
-    if (!aspectPort) {
-      try {
-        const port = browser.runtime.connectNative(NATIVE_APP);
-        aspectPort = port;
-        port.onMessage.addListener(message => {
-          if (message?.type === "aspect" && ["fit", "fill", "zoom", "wide", "classic"].includes(message.mode)) {
-            aspectMode = message.mode;
-            applyAspect();
-          }
-        });
-        port.onDisconnect.addListener(() => {
-          if (aspectPort === port) aspectPort = null;
-        });
-      } catch (_) {
-        // The browser may still be attaching the extension to this tab.
-      }
-    }
-  } else {
-    aspectPort?.disconnect();
-    aspectPort = null;
-    aspectMode = null;
+  const root = document.fullscreenElement;
+  if (root !== fullscreenRoot) {
+    fullscreenObserver.disconnect();
+    fullscreenRoot = root;
+    if (root) fullscreenObserver.observe(root, { childList: true, subtree: true });
   }
+
+  // Restore before measuring a replacement player and before dropping the old one.
+  restoreAspect();
+  activeVideo = fullscreenVideo(root);
+  if (!activeVideo) {
+    const port = playerPort;
+    playerPort = null;
+    port?.disconnect();
+    if (!root) aspectMode = null;
+    return;
+  }
+
+  if (!playerPort) connectPlayer();
+  reportSource();
   applyAspect();
-  if (isTopFrame) forward(lastItems);
+}
+
+function reportSource() {
+  const source = activeVideo?.currentSrc || "";
+  if (!playerPort || !playerId || reportedSource === source) return;
+  try {
+    playerPort.postMessage({ type: "fullscreen-player", id: playerId, source });
+    reportedSource = source;
+  } catch (_) {
+    playerPort = null;
+  }
+}
+
+function queueFullscreenRefresh() {
+  if (!document.fullscreenElement || refreshQueued) return;
+  refreshQueued = true;
+  requestAnimationFrame(() => {
+    refreshQueued = false;
+    updateFullscreen();
+  });
 }
 
 function forward(items) {
-  lastItems = items || [];
   browser.runtime
     .sendNativeMessage(NATIVE_APP, {
       type: "media",
       page: location.href,
       title: document.title || "",
-      items: lastItems,
-      fullscreenSource: fullscreenVideo(document.fullscreenElement)?.currentSrc || "",
+      items: items || [],
     })
     .catch(() => {});
 }
 
 document.addEventListener("fullscreenchange", updateFullscreen, true);
-document.addEventListener("loadedmetadata", () => {
-  if (document.fullscreenElement) updateFullscreen();
-}, true);
-window.addEventListener("resize", () => {
-  if (aspectMode) applyAspect();
-});
+for (const event of ["loadedmetadata", "playing", "pause", "emptied", "load"]) {
+  document.addEventListener(event, queueFullscreenRefresh, true);
+}
+window.addEventListener("resize", queueFullscreenRefresh);
 
 if (isTopFrame) {
   browser.runtime.onMessage.addListener(message => {

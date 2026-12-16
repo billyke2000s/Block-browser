@@ -35,21 +35,18 @@ object VideoDownloadFlow {
     }
 
     /** Starts the flow for the selected tab, or the given custom tab. Call on the main thread. */
-    fun start(activity: Activity, customTabId: String? = null, fullscreenOnly: Boolean = false) {
+    fun start(activity: Activity, customTabId: String? = null, fromFullscreen: Boolean = false) {
         val components = activity.components
         val tab = components.core.store.state.findCustomTabOrSelectedTab(customTabId)
-        val found = tab?.let {
-            if (fullscreenOnly) MediaFinder.fullscreenFor(it.id, it.content.url)
-            else MediaFinder.foundFor(it.id, it.content.url)
-        }
-        if (fullscreenOnly && found == null) {
-            message(activity, R.string.bb_video_cant_title, activity.getString(R.string.bb_video_fullscreen_unavailable))
-            return
+        val exact = tab?.takeIf { fromFullscreen }?.let { MediaFinder.fullscreenFor(it.id, it.content.url) }
+        val found = exact ?: tab?.let {
+            MediaFinder.foundFor(it.id, it.content.url, allowSameOrigin = !fromFullscreen)
         }
         if (tab == null || found == null || found.items.isEmpty()) {
             message(activity, R.string.bb_video_none_title, activity.getString(R.string.bb_video_none_message))
             return
         }
+        val chooseFromPage = fromFullscreen && exact == null
         val checking =
             MaterialAlertDialogBuilder(activity)
                 .setMessage(R.string.bb_video_checking)
@@ -71,7 +68,7 @@ object VideoDownloadFlow {
                 checking.dismiss()
                 val current = components.core.store.state.findCustomTabOrSelectedTab(customTabId)
                 if (current?.id != tab.id || current.content.url != tab.content.url) return@runOnUiThread
-                choose(activity, tab, found, candidates, problems)
+                choose(activity, tab, found, candidates, problems, chooseFromPage)
             }
         }, "video-check").start()
     }
@@ -141,6 +138,7 @@ object VideoDownloadFlow {
         found: MediaFinder.Found,
         candidates: List<Candidate>,
         problems: List<String>,
+        chooseFromPage: Boolean,
     ) {
         if (candidates.isEmpty()) {
             val reason = problems.filter { it.isNotBlank() }.distinct().joinToString("\n")
@@ -151,12 +149,12 @@ object VideoDownloadFlow {
             )
             return
         }
-        if (candidates.size == 1) {
+        if (candidates.size == 1 && !chooseFromPage) {
             pickQuality(activity, tab, found, candidates[0])
             return
         }
         MaterialAlertDialogBuilder(activity)
-            .setTitle(R.string.bb_video_choose)
+            .setTitle(if (chooseFromPage) R.string.bb_video_choose_from_page else R.string.bb_video_choose)
             .setItems(candidates.map { it.label }.toTypedArray()) { _, which ->
                 pickQuality(activity, tab, found, candidates[which])
             }

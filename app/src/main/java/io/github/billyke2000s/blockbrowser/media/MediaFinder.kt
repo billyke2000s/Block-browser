@@ -15,6 +15,7 @@ import mozilla.components.concept.engine.webextension.WebExtension
 import mozilla.components.lib.state.ext.flowScoped
 import mozilla.components.support.base.log.logger.Logger
 import org.json.JSONObject
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -46,25 +47,24 @@ object MediaFinder {
         val pageUrl: String,
         val title: String,
         val items: List<Item>,
-        val fullscreenSource: String,
     )
 
     /** Only a network response matching the actual fullscreen player's source is eligible. */
     fun fullscreenFor(tabId: String, currentUrl: String): Found? {
-        val found = byTab[tabId] ?: return null
-        if (stripFragment(found.pageUrl) != stripFragment(currentUrl) || found.fullscreenSource.isEmpty()) return null
-
-        val source = stripFragment(found.fullscreenSource)
+        val found = foundFor(tabId, currentUrl, allowSameOrigin = false) ?: return null
+        val source = fullscreenPlayers[tabId]?.source?.takeIf { it.isNotEmpty() }?.let(::stripFragment) ?: return null
         val item = found.items.firstOrNull { stripFragment(it.url) == source } ?: return null
         return found.copy(items = listOf(item))
     }
 
     private val byTab = ConcurrentHashMap<String, Found>()
-    private val fullscreenPorts = ConcurrentHashMap<String, Port>()
+    private data class FullscreenPlayer(val port: Port, val id: String, val source: String = "")
+
+    private val fullscreenPlayers = ConcurrentHashMap<String, FullscreenPlayer>()
 
     /** Applies an aspect mode in the content frame currently presenting the fullscreen player. */
     fun setFullscreenAspect(tabId: String, mode: String): Boolean {
-        val port = fullscreenPorts[tabId] ?: return false
+        val port = fullscreenPlayers[tabId]?.port ?: return false
         return try {
             port.postMessage(JSONObject().put("type", "aspect").put("mode", mode))
             true
@@ -74,12 +74,12 @@ object MediaFinder {
     }
 
     /** The videos the given tab's current page loaded, or null when nothing has been reported for it. */
-    fun foundFor(tabId: String, currentUrl: String?): Found? {
+    fun foundFor(tabId: String, currentUrl: String?, allowSameOrigin: Boolean = true): Found? {
         val found = byTab[tabId] ?: return null
         // Ignore a list reported for a page the tab has since left (the new page's list may not be in yet).
         if (currentUrl != null && stripFragment(found.pageUrl) != stripFragment(currentUrl)) {
             // Same-document navigations (history.pushState) keep the content script, and its list, alive.
-            return found.takeIf { sameOrigin(it.pageUrl, currentUrl) }
+            return found.takeIf { allowSameOrigin && sameOrigin(it.pageUrl, currentUrl) }
         }
         return found
     }
@@ -110,12 +110,12 @@ object MediaFinder {
         flow.collect { state ->
             val tabs = (state.tabs + state.customTabs).associateBy { it.id }
             byTab.keys.retainAll(tabs.keys)
-            fullscreenPorts.keys.retainAll(tabs.keys)
+            fullscreenPlayers.keys.retainAll(tabs.keys)
             for (tab in tabs.values) {
                 val session = tab.engineState.engineSession ?: continue
                 if (!extension.hasContentMessageHandler(session, MESSAGE_ID)) {
                     byTab.remove(tab.id)
-                    fullscreenPorts.remove(tab.id)
+                    fullscreenPlayers.remove(tab.id)
                     extension.registerContentMessageHandler(session, MESSAGE_ID, Handler(tab.id, session))
                 }
             }
@@ -124,11 +124,24 @@ object MediaFinder {
 
     private class Handler(private val tabId: String, private val session: EngineSession) : MessageHandler {
         override fun onPortConnected(port: Port) {
-            fullscreenPorts[tabId] = port
+            val player = FullscreenPlayer(port, UUID.randomUUID().toString())
+            fullscreenPlayers[tabId] = player
+            port.postMessage(JSONObject().put("type", "identify").put("id", player.id))
+        }
+
+        override fun onPortMessage(message: Any, port: Port) {
+            val json = message as? JSONObject ?: return
+            if (json.optString("type") != "fullscreen-player") return
+            // Gecko wraps the native port again for each received message.
+            fullscreenPlayers.computeIfPresent(tabId) { _, player ->
+                if (player.id == json.optString("id")) player.copy(source = json.optString("source")) else player
+            }
         }
 
         override fun onPortDisconnected(port: Port) {
-            fullscreenPorts.remove(tabId, port)
+            fullscreenPlayers.computeIfPresent(tabId) { _, player ->
+                player.takeUnless { it.port === port }
+            }
         }
 
         override fun onMessage(message: Any, source: EngineSession?): Any? {
@@ -164,7 +177,6 @@ object MediaFinder {
                 pageUrl = json.optString("page"),
                 title = json.optString("title"),
                 items = items,
-                fullscreenSource = json.optString("fullscreenSource"),
             )
             return null
         }

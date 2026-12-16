@@ -2357,7 +2357,7 @@ abstract class BaseBrowserFragment :
         binding.fullscreenVideoDownload.setOnClickListener(
             if (inFullScreen) {
                 View.OnClickListener {
-                    VideoDownloadFlow.start(activity, customTabSessionId, fullscreenOnly = true)
+                    VideoDownloadFlow.start(activity, customTabSessionId, fromFullscreen = true)
                 }
             } else {
                 null
